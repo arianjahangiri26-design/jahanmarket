@@ -1,5 +1,6 @@
-// next.config.js
+/** @type {import('next').Next.jsConfig} */
 const nextConfig = {
-  output: 'standalone', // یا 'export' برای static
+  // بدون هیچ فیلد output
 };
+
 export default nextConfig;
