@@ -1,11 +1,11 @@
 import { cache } from "react";
 import { notFound } from "next/navigation";
-
-import { generateProductMetadata } from "@/lib/seo";
-import { resolveProductMetadata } from "@/lib/seo/product/product-page-seo";
-import ProductDetailsLogic from "@/components/main/product/productDetails/logic/ProductDetailsLogic";
+  
+ import ProductDetailsLogic from "@/components/main/product/productDetails/logic/ProductDetailsLogic";
 import ProductJsonLd from "@/components/seo/ProductJsonLd";
-
+import { resolveProductMetadata } from "@/lib/seo/product/product-page-seo";
+import { generateProductMetadata } from "@/lib/seo/product/productSeo";
+      
 // Share one product lookup between metadata and page rendering.
 const loadProduct = cache(async (paramsKey) => {
   const params = JSON.parse(paramsKey);

@@ -8,9 +8,11 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import ProductForm from '../form/FormProductAdmin';
 import { useImageManager } from '@/lib/upload-manager/client/useImageUploadManagerClient';
 import { productSchema, productDefaultValues } from '@/lib/validators/admin/product/product.schema';
-import { buildProductFormData } from './CreateProductLogic';
+ 
 import { useFetch } from '@/hooks/crud/UseCrud';
-
+import { buildProductFormData } from '../create/Createproduct';
+ 
+ 
 export default function EditProductLogic({ productId }) {
   const router = useRouter();
   const [categories, setCategories] = useState([]);

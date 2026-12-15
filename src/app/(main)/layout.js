@@ -1,32 +1,42 @@
+// src/app/(main)/layout.js
 import Header from "@/components/layout/header/header";
 import Footer from "@/components/layout/footer/Footer";
 import "@/app/globals.css";
 import { SessionProviderWrapper } from "@/components/providers/auth/sesstionProvider";
 import { seoConfig } from "@/lib/seo/seo-config";
+
+// اطمینان از وجود پروتکل برای جلوگیری از خطای ERR_INVALID_URL
+const rawSiteUrl = seoConfig?.siteUrl || "http://localhost:3000";
+const formattedSiteUrl = rawSiteUrl.startsWith("http://") || rawSiteUrl.startsWith("https://")
+  ? rawSiteUrl
+  : `https://${rawSiteUrl}`;
+
 export const metadata = {
-  metadataBase: new URL(seoConfig.siteUrl), // بسیار مهم: آدرس پایه برای تمام لینک‌ها و عکس‌های سئو
+  metadataBase: new URL(formattedSiteUrl), // آدرس معتبر و دارای پروتکل
   title: {
-    default: seoConfig.defaultTitle,
-    template: `%s | ${seoConfig.siteName}`, // قالب تایتل: "عنوان صفحه | جهان مارکت"
+    default: seoConfig?.defaultTitle || "سنترا",
+    template: `%s | ${seoConfig?.siteName || "سنترا"}`,
   },
-  description: seoConfig.defaultDescription,
+  description: seoConfig?.defaultDescription || "",
   openGraph: {
-    siteName: seoConfig.siteName,
-    locale: 'fa_IR',
-    type: 'website',
+    siteName: seoConfig?.siteName || "سنترا",
+    locale: "fa_IR",
+    type: "website",
   },
   twitter: {
-    card: 'summary_large_image',
-    creator: seoConfig.twitterUsername,
+    card: "summary_large_image",
+    creator: seoConfig?.twitterUsername || "",
   },
 };
 
 export default function RootLayout({ children }) {
   return (
     <SessionProviderWrapper>
-
-      {/* اعمال تم آبی گرم و عالی روی بدنه اصلی بخش main */}
-      <div dir="rtl" className="flex min-h-screen flex-col bg-[#F8FAFC] text-[#0A2540] antialiased selection:bg-[#0B3C5D]/10 selection:text-[#0B3C5D]">
+      {/* اعمال تم مناسب روی بدنه اصلی بخش main */}
+      <div
+        dir="rtl"
+        className="flex min-h-screen flex-col bg-[#F8FAFC] text-[#0A2540] antialiased selection:bg-[#0B3C5D]/10 selection:text-[#0B3C5D]"
+      >
         {/* هدر سایت */}
         <Header className="sticky top-0 z-50 border-b border-[#E2E8F0] bg-white/80 backdrop-blur-md" />
 

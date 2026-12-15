@@ -2,12 +2,11 @@
 
 import { notFound, redirect } from "next/navigation";
 import FetchCategoryProductsLogic from "@/components/main/fetch-category-products/logic/fetchCategoryProductsLogic";
-import CategoryJsonLd from "@/components/seo/CategoryJsonLd";
-import {
-  generateCategoryMetadata,
-  resolveCategoryPageData,
-} from "@/lib/seo/categories/categories-seo";
-
+  
+ 
+ import CategoryJsonLd from "@/lib/seo/categories/category-ld/CategoryJsonLd";
+import { generateCategoryMetadata, resolveCategoryPageData } from "@/lib/seo/categories/category-page-resolver";
+ 
 /**
  * Generates dynamic SEO metadata (Title, Description, Canonical URL, OpenGraph, Twitter Cards)
  * for the current category route segment.

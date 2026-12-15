@@ -1,5 +1,6 @@
+// src/components/static-pages/terms/TermsView.jsx
 import Link from "next/link";
-import { Card, CardBody } from "@heroui/react";
+import { Card } from "@heroui/react";
 
 const sections = [
   {
@@ -74,7 +75,6 @@ export default function TermsView() {
       className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:py-14"
     >
       <header className="relative isolate overflow-hidden rounded-3xl border border-default-200 bg-default-50 px-6 py-10 sm:px-10 sm:py-14">
-        {/* Keep the decorative layer outside the accessibility tree. */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top_right,var(--tw-gradient-stops))] from-primary/20 via-transparent to-transparent"
@@ -83,15 +83,14 @@ export default function TermsView() {
           id="terms-title"
           className="text-3xl font-extrabold leading-tight text-foreground sm:text-5xl"
         >
-          قوانین و مقررات جهان مارکت
+          قوانین و مقررات سنترا
         </h1>
         <p className="mt-5 max-w-2xl text-sm leading-8 text-default-700 sm:text-base">
-          راهنمای ثبت سفارش، پرداخت، تحویل و مرجوعی کالا در جهان مارکت.
+          راهنمای ثبت سفارش، پرداخت، تحویل و مرجوعی کالا در فروشگاه سنترا.
           از فهرست زیر می‌توانید مستقیم به بخش موردنیازتان بروید.
         </p>
       </header>
 
-      {/* Native disclosure keeps the mobile navigation usable without client state. */}
       <details className="mt-6 rounded-2xl border border-default-200 bg-content1 p-4 lg:hidden">
         <summary className={`cursor-pointer rounded-lg px-2 py-1 font-semibold ${focusStyles}`}>
           فهرست مطالب
@@ -103,13 +102,11 @@ export default function TermsView() {
 
       <div className="mt-6 grid items-start gap-6 lg:mt-8 lg:grid-cols-[16rem_minmax(0,1fr)]">
         <aside className="hidden lg:sticky lg:top-28 lg:block">
-          <Card shadow="none" className="border border-default-200 bg-content1">
-            <CardBody className="p-4">
-              <p className="mb-2 px-3 text-sm font-bold text-foreground">
-                فهرست مطالب
-              </p>
-              <TermsNavigation />
-            </CardBody>
+          <Card shadow="none" className="border border-default-200 bg-content1 p-4">
+            <p className="mb-2 px-3 text-sm font-bold text-foreground">
+              فهرست مطالب
+            </p>
+            <TermsNavigation />
           </Card>
         </aside>
 
@@ -135,12 +132,12 @@ export default function TermsView() {
             </section>
           ))}
 
-          <Card shadow="none" className="border border-primary/25 bg-primary/10">
-            <CardBody className="flex flex-col items-start gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+          <Card shadow="none" className="border border-primary/25 bg-primary/10 p-5 sm:p-6">
+            <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h2 className="font-bold text-foreground">درباره سفارش‌تان سؤال دارید؟</h2>
                 <p className="mt-1 text-sm leading-7 text-default-700">
-                  راه‌های ارتباط با پشتیبانی جهان مارکت را ببینید.
+                  راه‌های ارتباط با پشتیبانی سنترا را ببینید.
                 </p>
               </div>
               <Link
@@ -149,7 +146,7 @@ export default function TermsView() {
               >
                 تماس با ما
               </Link>
-            </CardBody>
+            </div>
           </Card>
         </div>
       </div>

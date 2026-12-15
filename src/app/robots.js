@@ -8,18 +8,29 @@ const privateApiPaths = [
   "/api/user-panel",
 ];
 
+// اطمینان از وجود پروتکل در دامنه
+function getBaseUrl(url) {
+  if (!url) return "https://centra.ir";
+  const cleanUrl = url.trim().replace(/\/+$/, "");
+  return cleanUrl.startsWith("http://") || cleanUrl.startsWith("https://")
+    ? cleanUrl
+    : `https://${cleanUrl}`;
+}
+
 export default function robots() {
+  const baseUrl = getBaseUrl(seoConfig?.siteUrl);
+
   return {
     rules: {
       userAgent: "*",
       allow: "/",
-      // Cover each API root, its query variants, and its nested routes.
+      // مسدودسازی دسترسی بات‌ها به روت‌های حساس و خصوصی
       disallow: privateApiPaths.flatMap((path) => [
         `${path}$`,
         `${path}?`,
         `${path}/`,
       ]),
     },
-    sitemap: new URL("/sitemap.xml", seoConfig.siteUrl).href,
+    sitemap: `${baseUrl}/sitemap.xml`,
   };
 }

@@ -1,10 +1,10 @@
 import { cache } from 'react';
-import connectDB from '@/lib/database/connectDB';
-import Category from '@/models/Category';
-
+ import Category from '@/models/Category';
+import connectToDatabase from '@/lib/database/db';
+ 
 // Share category data between page rendering and metadata in one request.
 export const getCategoryCatalog = cache(async () => {
-  await connectDB();
+  await connectToDatabase();
 
   const categories = await Category.find({ isActive: { $ne: false } })
     .select('_id name slug description image parent seo updatedAt')

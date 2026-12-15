@@ -1,9 +1,11 @@
 // src/app/(main)/contact-us/page.jsx
 
 import React from "react";
-import ContactUsView from "@/components/main/contact-us/ContactUsView";
-import CategoryJsonLd from "@/components/seo/CategoryJsonLd";
-import { buildStaticMetadata } from "@/lib/seo/static-seo";
+ 
+   
+ import ContactUsView from "@/components/static-pages/contact-us/ContactUsView";
+ import { buildStaticMetadata } from "@/lib/seo/static-page/static-seo";
+import CategoryJsonLd from "@/lib/seo/categories/category-ld/CategoryJsonLd";
 
 // ۱. تولید متادیتای اختصاصی صفحه ارتباط با ما
 export const metadata = buildStaticMetadata({

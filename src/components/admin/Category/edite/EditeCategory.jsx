@@ -1,17 +1,17 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { z } from "zod";
-
-import CategoryForm from "./CategoryForm";
-import { useCRUD } from "@/hooks/useCRUD";
-import { useImageManager } from "@/hooks/useImageManager";
+ 
+ import useImageManager from "@/lib/upload-manager/client/useImageUploadManagerClient";
+import CategoryForm from "../Form/FormCategory";
+import { useFetch } from "@/hooks/crud/UseCrud";
 
 /**
- * ✅ Schema اعتبارسنجی
+ * Validation schema for category editing
  */
 const categorySchema = z.object({
   name: z.string().min(1, "نام دسته‌بندی الزامی است"),
@@ -21,23 +21,30 @@ const categorySchema = z.object({
 });
 
 /**
- * ✅ Logic ویرایش دسته‌بندی
- * 
- * @param {string} categoryId - شناسه دسته‌بندی
+ * Component logic for updating an existing category using useFetch
+ *
+ * @param {Object} props
+ * @param {string} props.categoryId - Target category ID
  */
 export default function EditCategoryLogic({ categoryId }) {
   const router = useRouter();
 
-  // ✅ CRUD Hook
-  const categories = useCRUD("/api/admin/categories");
+  // State to track initial details fetching status
+  const [initialLoading, setInitialLoading] = useState(true);
 
-  // ✅ Image Manager Hook (تصاویر موجود بعداً set می‌شود)
+  // Hook instance for fetching existing category data
+  const { execute: fetchCategory } = useFetch();
+
+  // Hook instance for updating category data
+  const { execute: updateCategory, loading: updating, error } = useFetch();
+
+  // Image manager hook for handling category images
   const imageManager = useImageManager({
     uploadUrl: "/api/admin/uploads",
     checkDuplicates: true,
   });
 
-  // ✅ Form Hook
+  // React Hook Form instance with Zod schema resolution
   const methods = useForm({
     resolver: zodResolver(categorySchema),
     defaultValues: {
@@ -49,32 +56,38 @@ export default function EditCategoryLogic({ categoryId }) {
   });
 
   /**
-   * ✅ بارگذاری اطلاعات دسته‌بندی
+   * Load existing category details on mount or ID change
    */
   useEffect(() => {
     async function loadCategory() {
       if (!categoryId) return;
 
-      const result = await categories.fetchOne(categoryId);
+      try {
+        setInitialLoading(true);
 
-      if (result.success && result.data) {
-        const category = result.data;
+        const response = await fetchCategory(`/api/admin/categories/${categoryId}`);
+        // Support nested structure (e.g., response.data or response)
+        const category = response?.data || response;
 
-        // پر کردن فرم
-        methods.reset({
-          name: category.name || "",
-          slug: category.slug || "",
-          description: category.description || "",
-          isActive: category.isActive ?? true,
-        });
+        if (category) {
+          // Populate form fields
+          methods.reset({
+            name: category.name || "",
+            slug: category.slug || "",
+            description: category.description || "",
+            isActive: category.isActive ?? true,
+          });
 
-        // تنظیم تصاویر موجود
-        if (Array.isArray(category.images) && category.images.length > 0) {
-          // برای تنظیم تصاویر موجود باید مستقیماً state را تغییر دهیم
-          // چون useImageManager در ابتدا با آرایه خالی initialize شده
-          imageManager.currentImages.length = 0;
-          imageManager.currentImages.push(...category.images);
+          // Sync existing images with imageManager
+          if (Array.isArray(category.images) && category.images.length > 0) {
+            imageManager.currentImages.length = 0;
+            imageManager.currentImages.push(...category.images);
+          }
         }
+      } catch (err) {
+        console.error("Failed to load category details:", err);
+      } finally {
+        setInitialLoading(false);
       }
     }
 
@@ -82,44 +95,48 @@ export default function EditCategoryLogic({ categoryId }) {
   }, [categoryId]);
 
   /**
-   * ✅ ارسال فرم
+   * Handle form submission to update category
+   *
+   * @param {Object} data - Validated form values
    */
   const onSubmit = async (data) => {
     try {
       const formData = new FormData();
 
-      // فیلدهای متنی
+      // Append text fields
       formData.append("name", data.name.trim());
-      
+
       if (data.slug?.trim()) {
         formData.append("slug", data.slug.trim());
       }
-      
+
       if (data.description?.trim()) {
         formData.append("description", data.description.trim());
       }
-      
+
       formData.append("isActive", String(data.isActive));
 
-      // ✅ تصاویر
+      // Append images managed by imageManager
       imageManager.preparePayload(formData);
 
-      // ✅ ارسال به API
-      const result = await categories.update(categoryId, formData, {
-        headers: { "Content-Type": "multipart/form-data" },
+      // Execute PUT/PATCH request to update category
+      const result = await updateCategory(`/api/admin/categories/${categoryId}`, {
+        method: "PUT",
+        body: formData,
       });
 
-      if (result.success) {
+      // Handle successful update
+      if (result) {
         router.push("/admin/categories");
         router.refresh();
       }
     } catch (err) {
-      console.error("خطای غیرمنتظره:", err);
+      console.error("Unexpected error during category update:", err);
     }
   };
 
-  // نمایش loading در حین بارگذاری
-  if (categories.loading && !categories.currentItem) {
+  // Render loading spinner while fetching initial category details
+  if (initialLoading) {
     return (
       <div className="flex min-h-96 items-center justify-center">
         <div className="text-center">
@@ -134,9 +151,9 @@ export default function EditCategoryLogic({ categoryId }) {
     <FormProvider {...methods}>
       <CategoryForm
         onSubmit={onSubmit}
-        loading={categories.loading}
+        loading={updating}
         imageManager={imageManager}
-        serverError={categories.error || ""}
+        serverError={error || ""}
         isEdit={true}
       />
     </FormProvider>

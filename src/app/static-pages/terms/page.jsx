@@ -1,6 +1,8 @@
-import TermsView from "@/components/main/terms/TermsView";
-import { buildStaticMetadata } from "@/lib/seo/static-seo";
-
+ 
+  
+import TermsView from "@/components/static-pages/terms/TermsView";
+import { buildStaticMetadata } from "@/lib/seo/static-page/static-seo";
+ 
 // Use static metadata because every visitor sees the same policy page.
 export const metadata = buildStaticMetadata({
   title: "قوانین و مقررات",
