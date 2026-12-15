@@ -5,8 +5,9 @@ import Otp from "@/models/otp";
 import { sendOtpSchema } from "@/lib/validators/auth/auth.schema";
 import { ZodError } from "zod";
 import { resolveAuthContact } from "@/lib/auth/resolveAuthContact";
- import { errorResponse, successResponse } from "@/lib/utils/apiResponse";
+import { errorResponse, successResponse } from "@/lib/utils/apiResponse";
 import { hashOtpCode } from "@/lib/auth/otpHash";
+import { sendOtpSms } from "@/lib/send-message/smsService";
  
 const RESEND_COOLDOWN_MS = 60 * 1000; // حداقل فاصله بین دو ارسال (دفاع سمت سرور، مستقل از تایمر فرانت)
 
@@ -51,8 +52,15 @@ export async function POST(req) {
 
     // بازه‌ی 100000 تا 999999 هر دو سر شامل
     const code = crypto.randomInt(100000, 1000000).toString();
-
-    await Otp.findOneAndUpdate(
+ const smsResult = await sendOtpSms(contact.phoneNumber, code);
+    if (!smsResult.success) {
+      return NextResponse.json(
+        { error: smsResult.error || "خطا در ارسال پیامک." },
+        { status: 502 }
+      );
+    }
+    // ✅ ذخیره اطلاعات کامل در OTP document
+    const otpDocument = await Otp.findOneAndUpdate(
       { email: contact.email, phoneNumber: contact.phoneNumber },
       {
         phoneNumber: contact.phoneNumber,
@@ -60,18 +68,21 @@ export async function POST(req) {
         code: hashOtpCode(code), // کد فقط به‌صورت هش‌شده ذخیره می‌شود
         attempts: 0,
         kind: validated.type === "register" ? 1 : 2,
+        name: validated.name || null, // ✅ ذخیره نام برای register
+        role: validated.role || "user", // ✅ ذخیره نقش
         expireAt: new Date(Date.now() + 10 * 60 * 1000),
       },
       { upsert: true, new: true }
     );
 
-    // TODO: اینجا کد خام (code) باید واقعاً از طریق SMS/Email برای کاربر ارسال شود
-    // و هرگز در پاسخ API برگردانده نشود.
-
+  
     return successResponse(
       "کد تایید با موفقیت ارسال شد",
       201,
-      { target: contact.selectedTarget }
+      {
+        target: contact.selectedTarget,
+        challengeId: otpDocument._id.toString() // ✅ challengeId برگردانده می‌شود
+      }
     );
   } catch (err) {
     if (err instanceof ZodError) {
@@ -82,4 +93,3 @@ export async function POST(req) {
     return errorResponse(err.message || "خطای سرور", 500);
   }
 }
- 

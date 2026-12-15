@@ -1,155 +1,197 @@
-// app/api/admin/products/[id]/route.js
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
+import { getServerSession } from "next-auth/next";
 
-import connectToDatabase from "@/lib/database/db";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
+import Category from "@/models/Category";
 import Product from "@/models/product";
-import "@/models/Category";
-import "@/models/users";
- 
- 
-  
-export async function GET(req, { params }) {
+import { productSchema } from "@/lib/validators/admin/product/product.schema";
+import { removeUploadFile, saveBannerImage } from "@/lib/upload-manager/server/uploadFileHelperServer";
+import connectToDatabase from "@/lib/database/db";
+
+function jsonError(message, status = 400) {
+  return NextResponse.json({ success: false, error: message }, { status });
+}
+
+async function requireAdmin() {
+  const session = await getServerSession(authOptions);
+  if (session?.user?.role === "admin") {
+    return session;
+  }
+  return null;
+}
+
+function parseJsonField(formData, key, fallback) {
+  const value = formData.get(key);
+  if (value === null || value === "") return fallback;
+  try {
+    return JSON.parse(String(value));
+  } catch {
+    return fallback;
+  }
+}
+
+function getFormString(formData, key, fallback = "") {
+  const value = formData.get(key);
+  return value === null ? fallback : String(value).trim();
+}
+
+export async function GET(_request, { params }) {
   try {
     await connectToDatabase();
     const { id } = await params;
 
     const product = await Product.findById(id)
-      .populate("category")
-      .populate("createdBy", "name email");
+      .populate("category", "name")
+      .populate("createdBy", "name email")
+      .lean();
 
-    if (!product) {
-      return NextResponse.json(
-        { success: false, message: "محصول پیدا نشد" },
-        { status: 404 }
-      );
-    }
+    if (!product) return jsonError("محصول یافت نشد", 404);
 
     return NextResponse.json({ success: true, data: product });
   } catch (error) {
-    console.error("GET PRODUCT ERROR:", error);
-    return NextResponse.json(
-      { success: false, message: "خطای سرور در دریافت محصول" },
-      { status: 500 }
-    );
+    console.error("Error fetching product:", error);
+    return jsonError("خطای سرور", 500);
   }
 }
 
-export async function PUT(req, { params }) {
+export async function PUT(request, { params }) {
+  const newlyUploadedImages = [];
+
   try {
-    const session = await getServerSession(authOptions);
-    if (!session?.user?.id) {
-      return NextResponse.json(
-        { success: false, message: "لطفاً ابتدا وارد شوید" },
-        { status: 401 }
-      );
+    // ۱. تایید هویت و دسترسی ادمین از طریق سشن
+    const session = await requireAdmin();
+    if (!session) {
+      return jsonError("دسترسی غیرمجاز", 401);
     }
+
+    const userId = session.user?.id || session.user?._id;
 
     await connectToDatabase();
     const { id } = await params;
 
-    const currentProduct = await Product.findById(id);
-    if (!currentProduct) {
-      return NextResponse.json(
-        { success: false, message: "محصول یافت نشد" },
-        { status: 404 }
-      );
-    }
+    const product = await Product.findById(id);
+    if (!product) return jsonError("محصول یافت نشد", 404);
 
-    const data = await req.formData();
+    const formData = await request.formData();
 
-    let features = [];
-    try {
-      features = JSON.parse(data.get("features") || "[]");
-    } catch {
-      features = [];
-    }
-
-    // تصاویری که کاربر نگه‌داشته یا از کتابخانه افزوده است
-    let existingImages = [];
-    try {
-      const raw = data.get("existingImages");
-      const parsed = JSON.parse(raw || "[]");
-      existingImages = Array.isArray(parsed) ? parsed : [];
-    } catch {
-      existingImages = [];
-    }
-
-    // ذخیره فایل‌های جدید آپلودشده
-    const { uploaded, duplicates } = await saveUploadedFiles(data.getAll("images"));
-
-    // ترکیب تصاویر موجود با فایل‌های تازه آپلود شده
-    const finalImages = [...existingImages, ...uploaded];
-
-    const updateData = {
-      name: data.get("name"),
-      stock: Number(data.get("stock")) || 0,
-      price: Number(data.get("price")) || 0,
-      discountprice: Number(data.get("discountprice")) || 0,
-      category: data.get("category"),
-      description: data.get("description") || "",
-      isActive: data.get("isActive") === "true",
-      features,
-      images: finalImages,
+    const rawData = {
+      name: formData.get("name") ? getFormString(formData, "name") : product.name,
+      slug: formData.get("slug") ? getFormString(formData, "slug") : product.slug,
+      price: formData.has("price") ? Number(formData.get("price")) : product.price,
+      salePrice: formData.has("salePrice")
+        ? formData.get("salePrice") ? Number(formData.get("salePrice")) : null
+        : product.salePrice,
+      stock: formData.has("stock") ? Number(formData.get("stock")) : product.stock,
+      category: formData.get("category") ? getFormString(formData, "category") : String(product.category),
+      description: formData.get("description") ? getFormString(formData, "description") : product.description,
+      summary: formData.get("summary") ? getFormString(formData, "summary") : product.summary,
+      brand: formData.get("brand") ? getFormString(formData, "brand") : product.brand,
+      sku: formData.get("sku") ? getFormString(formData, "sku") : product.sku,
+      isActive: formData.has("isActive") ? formData.get("isActive") === "true" : product.isActive,
+      seo: parseJsonField(formData, "seo", product.seo || {}),
+      features: parseJsonField(formData, "features", product.features || []),
     };
 
-    const updatedProduct = await Product.findByIdAndUpdate(id, updateData, {
-      new: true,
-      runValidators: true,
-    })
-      .populate("category")
-      .populate("createdBy", "name email");
+    // ۲. اعتبارسنجی با Schema
+    const validation = productSchema.safeParse(rawData);
+    if (!validation.success) {
+      const issue = validation.error.issues[0];
+      return jsonError(issue ? `${issue.path.join(".")}: ${issue.message}` : "داده‌های ورودی نامعتبر است", 400);
+    }
 
-    return NextResponse.json({
-      success: true,
-      data: updatedProduct,
-      message: "محصول با موفقیت به‌روزرسانی شد",
-      duplicates,
-    });
-  } catch (error) {
-    console.error("UPDATE PRODUCT ERROR:", error);
-    return NextResponse.json(
-      { success: false, message: "خطای سرور در ذخیره تغییرات" },
-      { status: 500 }
+    if (rawData.category) {
+      const categoryExists = await Category.exists({ _id: rawData.category });
+      if (!categoryExists) return jsonError("دسته‌بندی یافت نشد", 404);
+    }
+
+    // ۳. بررسی و تولید اسلاگ یکتا
+    let slug = rawData.slug || product.slug;
+    if (slug && slug !== product.slug) {
+      const slugExists = await Product.exists({ slug, _id: { $ne: id } });
+      if (slugExists) slug = `${slug}-${Date.now()}`;
+    }
+
+    // ۴. تصاویر حفظ‌شده قبلی
+    const retainedImages = parseJsonField(formData, "existingImages", product.images || []);
+
+    // ۵. آپلود تصاویر جدید ارسالی
+    const files = formData.getAll("images");
+    for (const file of files) {
+      if (file && typeof file.arrayBuffer === "function" && file.size > 0) {
+        const url = await saveBannerImage(file);
+        if (url) {
+          newlyUploadedImages.push(url);
+        }
+      }
+    }
+
+    const finalImages = [...retainedImages, ...newlyUploadedImages];
+
+    // ۶. پیدا کردن تصاویری که باید از دیسک پاک شوند
+    const imagesToDeleteFromDisk = (product.images || []).filter(
+      (img) => !retainedImages.includes(img)
     );
+
+    // ۷. به‌روزرسانی در دیتابیس (با نگه‌داشتن createdBy قبلی و ثبت اختیاری updatedBy)
+    Object.assign(product, rawData);
+    product.slug = slug;
+    product.images = finalImages;
+    if (userId) {
+      product.updatedBy = userId;
+    }
+    await product.save();
+
+    // ۸. حذف ایمن فایل‌های کنار گذاشته شده از سرور
+    for (const imgUrl of imagesToDeleteFromDisk) {
+      await removeUploadFile(imgUrl);
+    }
+
+    const updatedProduct = await Product.findById(product._id)
+      .populate("category", "name")
+      .populate("createdBy", "name email")
+      .lean();
+
+    return NextResponse.json({ success: true, data: updatedProduct });
+  } catch (error) {
+    console.error("Error updating product:", error);
+
+    // رول‌بک فایل‌های آپلودی جدید در صورت رخداد خطا
+    if (newlyUploadedImages.length > 0) {
+      for (const url of newlyUploadedImages) {
+        await removeUploadFile(url);
+      }
+    }
+
+    const status = error?.status || 500;
+    const message = error?.message || "خطای سرور در ویرایش محصول";
+    return jsonError(message, status);
   }
 }
 
-export async function DELETE(req, { params }) {
+export async function DELETE(_request, { params }) {
   try {
-    const session = await getServerSession(authOptions);
-    if (!session?.user?.id) {
-      return NextResponse.json(
-        { success: false, message: "لطفاً ابتدا وارد شوید" },
-        { status: 401 }
-      );
+    if (!(await requireAdmin())) {
+      return jsonError("دسترسی غیرمجاز", 401);
     }
 
     await connectToDatabase();
     const { id } = await params;
 
     const product = await Product.findById(id);
-    if (!product) {
-      return NextResponse.json(
-        { success: false, message: "محصول پیدا نشد" },
-        { status: 404 }
-      );
+    if (!product) return jsonError("محصول یافت نشد", 404);
+
+    const imagesToDelete = product.images || [];
+
+    await Product.deleteOne({ _id: id });
+
+    // پاکسازی فایل‌های دیسک پس از حذف سند
+    for (const imgUrl of imagesToDelete) {
+      await removeUploadFile(imgUrl);
     }
 
-    // برای جلوگیری از آسیب به سایر محصولاتی که تصاویر اشتراکی دارند،
-    // تصویر از دیسک پاک نشده و صرفاً سند محصول از دیتابیس حذف می‌شود
-    await product.deleteOne();
-
-    return NextResponse.json({
-      success: true,
-      message: "محصول با موفقیت حذف شد",
-    });
+    return NextResponse.json({ success: true, data: "محصول با موفقیت حذف شد" });
   } catch (error) {
-    console.error("DELETE PRODUCT ERROR:", error);
-    return NextResponse.json(
-      { success: false, message: "خطای سرور در حذف محصول" },
-      { status: 500 }
-    );
+    console.error("Error deleting product:", error);
+    return jsonError("خطای سرور در حذف محصول", 500);
   }
 }

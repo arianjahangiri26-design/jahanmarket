@@ -1,34 +1,25 @@
-import { seoConfig } from '@/lib/seo/seo-config';
+import { seoConfig } from "@/lib/seo/seo-config";
 
-/**
- * Generates the dynamic robots.txt configuration for search engine crawlers.
- * In Next.js App Router, placing this file in `src/app/robots.js` 
- * automatically exposes `/robots.txt`.
- *
- * @returns {import('next').MetadataRoute.Robots}
- */
+const privateApiPaths = [
+  "/api/admin",
+  "/api/auth",
+  "/api/cart",
+  "/api/order",
+  "/api/user-panel",
+];
+
 export default function robots() {
   return {
-    rules: [
-      {
-        userAgent: '*',
-        allow: '/',
-        disallow: [
-          '/admin',
-          '/admin/*',
-          '/user-panel',
-          '/user-panel/*',
-          '/cart',
-          '/checkout',
-          '/checkout/*',
-          '/auth',
-          '/auth/*',
-          '/api',
-          '/api/*',
-          '/*?*search=*', // Prevents indexing dynamic query spam searches
-        ],
-      },
-    ],
-    sitemap: `${seoConfig.siteUrl}/sitemap.xml`,
+    rules: {
+      userAgent: "*",
+      allow: "/",
+      // Cover each API root, its query variants, and its nested routes.
+      disallow: privateApiPaths.flatMap((path) => [
+        `${path}$`,
+        `${path}?`,
+        `${path}/`,
+      ]),
+    },
+    sitemap: new URL("/sitemap.xml", seoConfig.siteUrl).href,
   };
 }

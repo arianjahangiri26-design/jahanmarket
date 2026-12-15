@@ -1,156 +1,317 @@
 "use client";
 
- 
-import ControlledInput from "@/shared/form/InputeControler";
+import { useState } from "react";
 import Image from "next/image";
-import { useFormContext } from "react-hook-form";
+import { Switch, Button } from "@heroui/react";
+import { Controller, useFormContext } from "react-hook-form";
+import {
+  FiLayers,
+  FiImage,
+  FiCheckCircle,
+  FiDatabase,
+  FiChevronDown,
+  FiX,
+  FiStar,
+  FiAlertTriangle,
+} from "react-icons/fi";
 
-const inputClass =
-  "w-full px-4 py-3 rounded-xl border border-blue-200 bg-blue-50/40 text-slate-800 focus:ring-2 focus:ring-blue-500 transition-all outline-none";
-
-const labelClass = "text-sm font-medium text-blue-900 mb-1";
-
+/**
+ * ✅ فرم Category - فقط UI
+ * 
+ * @param {function} onSubmit - تابع submit (از Logic)
+ * @param {boolean} loading - وضعیت loading
+ * @param {object} imageManager - مدیریت تصاویر
+ * @param {string} serverError - خطای سرور
+ * @param {boolean} isEdit - آیا حالت ویرایش است؟
+ */
 export default function CategoryForm({
   onSubmit,
-  loading,
-  serverError,
-  categories = [],
-  currentImage = "", // آدرس تصویر فعلی از دیتابیس
-  submitText = "ثبت",
+  loading = false,
+  imageManager,
+  serverError = "",
+  isEdit = false,
 }) {
+  const [showLibrary, setShowLibrary] = useState(false);
+
   const {
     handleSubmit,
-    register,
+    control,
     formState: { errors },
   } = useFormContext();
 
-  return (
-    <div className="min-h-screen flex items-center justify-center p-4">
-      <form
-        onSubmit={handleSubmit(onSubmit, (err) => console.log("Validation Errors:", err))}
-        className="flex flex-col gap-5 max-w-md w-full bg-white p-6 rounded-2xl shadow-lg border border-slate-100"
-      >
-        <h2 className="text-xl font-bold text-slate-800 mb-2 border-b pb-3 text-center">
-          {submitText}
-        </h2>
+  const inputClass =
+    "min-h-12 w-full rounded-2xl border bg-white px-4 text-sm text-slate-800 outline-none transition placeholder:text-slate-400";
+  const errorBorderClass = "border-red-400 focus:border-red-500 focus:ring-2 focus:ring-red-100";
+  const normalBorderClass = "border-slate-200 hover:border-blue-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
 
-        {/* نام دسته */}
-        <ControlledInput
+  return (
+    <form onSubmit={handleSubmit(onSubmit)} className="w-full space-y-6" dir="rtl">
+      {/* خطای سرور */}
+      {serverError && (
+        <div className="rounded-2xl border border-red-200 bg-red-50 p-4">
+          <div className="flex items-start gap-3">
+            <FiAlertTriangle className="mt-0.5 shrink-0 text-red-500" />
+            <p className="text-sm text-red-700">{serverError}</p>
+          </div>
+        </div>
+      )}
+
+      <div className="space-y-6 rounded-3xl border border-blue-100 bg-white p-4 shadow-sm sm:p-6">
+        {/* هدر */}
+        <div className="flex items-center gap-3 border-b border-slate-100 pb-5">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-blue-100 text-blue-600">
+            <FiLayers className="text-xl" />
+          </div>
+          <div>
+            <h2 className="text-lg font-extrabold text-slate-800">
+              {isEdit ? "ویرایش دسته‌بندی" : "ایجاد دسته‌بندی جدید"}
+            </h2>
+            <p className="mt-1 text-xs text-slate-500">
+              نام، توضیحات و تصویر دسته‌بندی را وارد کنید
+            </p>
+          </div>
+        </div>
+
+        {/* نام دسته‌بندی */}
+        <Controller
           name="name"
-          label="نام دسته"
-          className={inputClass}
+          control={control}
+          render={({ field, fieldState }) => (
+            <div className="w-full">
+              <label htmlFor="name" className="mb-1 block text-sm font-semibold text-slate-700">
+                نام دسته‌بندی <span className="text-red-500">*</span>
+              </label>
+              <input
+                id="name"
+                type="text"
+                {...field}
+                value={field.value ?? ""}
+                placeholder="مثال: لپ‌تاپ"
+                className={`${inputClass} ${fieldState.error ? errorBorderClass : normalBorderClass}`}
+              />
+              {fieldState.error?.message && (
+                <p className="mt-1 text-xs text-red-500">{fieldState.error.message}</p>
+              )}
+            </div>
+          )}
+        />
+
+        {/* اسلاگ */}
+        <Controller
+          name="slug"
+          control={control}
+          render={({ field, fieldState }) => (
+            <div className="w-full">
+              <label htmlFor="slug" className="mb-1 block text-sm font-semibold text-slate-700">
+                اسلاگ (نام در URL)
+              </label>
+              <input
+                id="slug"
+                type="text"
+                {...field}
+                value={field.value ?? ""}
+                placeholder="خالی بگذارید تا خودکار ساخته شود"
+                className={`${inputClass} ${fieldState.error ? errorBorderClass : normalBorderClass}`}
+              />
+              {fieldState.error?.message && (
+                <p className="mt-1 text-xs text-red-500">{fieldState.error.message}</p>
+              )}
+            </div>
+          )}
         />
 
         {/* توضیحات */}
-        <ControlledInput
+        <Controller
           name="description"
-          label="توضیحات"
-          className={inputClass}
+          control={control}
+          render={({ field, fieldState }) => (
+            <div className="w-full">
+              <label htmlFor="description" className="mb-1 block text-sm font-semibold text-slate-700">
+                توضیحات
+              </label>
+              <textarea
+                id="description"
+                {...field}
+                value={field.value ?? ""}
+                rows={4}
+                placeholder="توضیحات کامل دسته‌بندی..."
+                className={`w-full resize-y rounded-2xl border bg-white p-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 ${
+                  fieldState.error ? errorBorderClass : normalBorderClass
+                }`}
+              />
+              {fieldState.error?.message && (
+                <p className="mt-1 text-xs text-red-500">{fieldState.error.message}</p>
+              )}
+            </div>
+          )}
         />
 
-        {/* لیست دسته‌های والد */}
-        <div className="flex flex-col">
-          <label className={labelClass}>دسته والد</label>
-          <select {...register("parent")} className={inputClass}>
-            <option value="">بدون والد (دسته اصلی)</option>
-            {categories.map((c) => (
-              <option key={c._id} value={c._id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-          {errors.parent && (
-            <p className="text-xs text-red-600 mt-1">{errors.parent.message}</p>
-          )}
-        </div>
+        {/* تصاویر */}
+        <div className="space-y-3">
+          <label className="block text-sm font-semibold text-slate-700">تصویر دسته‌بندی</label>
 
-        {/* بخش آپلود تصویر */}
-        <div className="flex flex-col gap-2">
-          <label className={labelClass}>تصویر دسته‌بندی</label>
-
-          {/* نمایش پیش‌نمایش تصویر فعلی با تگ Image نکست */}
-          {currentImage && (
-            <div className="flex items-center gap-4 p-2 border border-blue-100 rounded-xl bg-blue-50/20 mb-1">
-              <div className="relative w-16 h-16 rounded-lg overflow-hidden border border-white shadow-sm">
-                <Image
-                  src={currentImage}
-                  alt="تصویر فعلی"
-                  fill
-                  className="object-cover"
-                />
+          {/* هشدار تکراری */}
+          {imageManager.duplicateWarnings.length > 0 && (
+            <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
+              <FiAlertTriangle className="mt-0.5 shrink-0 text-amber-500" />
+              <div className="flex-1 text-xs text-amber-800">
+                <p className="mb-1 font-semibold">فایل‌های زیر قبلاً آپلود شده‌اند:</p>
+                <ul className="list-disc space-y-0.5 pr-4 text-amber-700">
+                  {imageManager.duplicateWarnings.map((name, i) => (
+                    <li key={i}>{name}</li>
+                  ))}
+                </ul>
               </div>
-              <span className="text-[10px] text-blue-400 bg-white px-2 py-1 rounded-full border border-blue-50">
-                تصویر فعلی
-              </span>
+              <button
+                type="button"
+                onClick={imageManager.clearDuplicateWarnings}
+                className="shrink-0 text-amber-500 hover:text-amber-700"
+              >
+                <FiX />
+              </button>
             </div>
           )}
 
-          <div className="relative group">
-            <input
-              type="file"
-              accept="image/*"
-              {...register("image")}
-              className="block w-full text-sm text-slate-500
-                file:mr-4 file:py-2.5 file:px-4
-                file:rounded-xl file:border-0
-                file:text-sm file:font-semibold
-                file:bg-blue-600 file:text-white
-                hover:file:bg-blue-700
-                cursor-pointer transition-all"
+          <div className="rounded-2xl border border-dashed border-blue-200 bg-blue-50/30 p-4 space-y-4">
+            {/* انتخاب از رایانه */}
+            <label className="flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 transition hover:border-blue-400 hover:text-blue-600">
+              <FiImage className="text-lg text-blue-600" />
+              <span>انتخاب تصویر از رایانه</span>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={imageManager.handleFileSelect}
+                className="hidden"
+              />
+            </label>
+
+            {/* انتخاب از کتابخانه */}
+            <button
+              type="button"
+              onClick={() => setShowLibrary((v) => !v)}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 transition hover:border-blue-400 hover:text-blue-600"
+            >
+              <FiDatabase className="text-blue-600" />
+              <span>انتخاب از کتابخانه ({imageManager.library.length})</span>
+              <FiChevronDown
+                className={`mr-auto transition-transform ${showLibrary ? "rotate-180" : ""}`}
+              />
+            </button>
+
+            {/* کتابخانه تصاویر */}
+            {showLibrary && (
+              <div className="rounded-2xl border border-slate-200 bg-white p-3">
+                {imageManager.libraryLoading ? (
+                  <p className="text-center text-xs text-slate-500 py-4">در حال بارگذاری...</p>
+                ) : imageManager.library.length === 0 ? (
+                  <p className="text-center text-xs text-slate-500 py-4">
+                    هیچ تصویری در سرور پیدا نشد
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-2 max-h-64 overflow-y-auto">
+                    {imageManager.library.map((imgPath, i) => {
+                      const alreadyAdded = imageManager.currentImages.includes(imgPath);
+                      return (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={() => !alreadyAdded && imageManager.addFromLibrary(imgPath)}
+                          disabled={alreadyAdded}
+                          className={`relative h-20 w-20 overflow-hidden rounded-xl border-2 transition ${
+                            alreadyAdded
+                              ? "border-blue-400 opacity-50 cursor-not-allowed"
+                              : "border-slate-200 hover:border-blue-500 cursor-pointer"
+                          }`}
+                        >
+                          <Image src={imgPath} alt="" fill sizes="80px" className="object-cover" />
+                          {alreadyAdded && (
+                            <div className="absolute inset-0 flex items-center justify-center bg-blue-500/20">
+                              <FiCheckCircle className="text-blue-600 text-xl" />
+                            </div>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* نمایش تصاویر انتخاب شده */}
+            {imageManager.allImages.length > 0 && (
+              <div className="space-y-3 pt-1">
+                <p className="text-xs font-bold text-slate-600">
+                  تصاویر انتخاب‌شده: ({imageManager.allImages.length})
+                </p>
+                <div className="flex flex-wrap gap-3">
+                  {imageManager.allImages.map(({ src, type }, index) => (
+                    <div
+                      key={`${type}-${index}`}
+                      className="group relative h-28 w-28 overflow-hidden rounded-2xl border-2 border-slate-200 bg-white shadow-sm"
+                    >
+                      <Image src={src} alt="تصویر" fill sizes="112px" className="object-cover" />
+
+                      {/* دکمه حذف */}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          type === "existing"
+                            ? imageManager.removeExisting(imageManager.currentImages.indexOf(src))
+                            : imageManager.removeNew(imageManager.newPreviews.indexOf(src))
+                        }
+                        className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-red-500 text-white shadow transition-transform hover:scale-110 active:scale-90"
+                      >
+                        <FiX className="text-base" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* وضعیت فعال */}
+        <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-blue-100 text-blue-600">
+                <FiCheckCircle />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-slate-800">نمایش دسته‌بندی</p>
+                <p className="mt-1 text-xs text-slate-500">
+                  دسته‌بندی فعال باشد تا در سایت نمایش داده شود
+                </p>
+              </div>
+            </div>
+            <Controller
+              name="isActive"
+              control={control}
+              render={({ field }) => (
+                <Switch
+                  isSelected={Boolean(field.value)}
+                  onValueChange={field.onChange}
+                  color="primary"
+                />
+              )}
             />
           </div>
-          
-          <p className="text-[11px] text-slate-400 mr-1">
-             فرمت‌های مجاز: JPG, PNG, WebP (حداکثر ۲ مگابایت)
-          </p>
-
-          {errors.image && (
-            <p className="text-xs text-red-600 mt-1">
-              {errors.image.message?.toString()}
-            </p>
-          )}
         </div>
+      </div>
 
-        {/* وضعیت فعال بودن */}
-        <div className="flex items-center gap-3 bg-slate-50 p-3 rounded-xl border border-slate-100">
-          <input
-            type="checkbox"
-            id="isActive"
-            {...register("isActive")}
-            className="w-5 h-5 rounded text-blue-600 focus:ring-blue-500 border-slate-300 cursor-pointer"
-          />
-          <label
-            htmlFor="isActive"
-            className="text-sm font-medium text-slate-700 cursor-pointer select-none"
-          >
-            این دسته‌بندی فعال باشد
-          </label>
-        </div>
-
-        {/* نمایش خطای سرور */}
-        {serverError && (
-          <div className="p-3 bg-red-50 border border-red-200 rounded-xl animate-shake">
-            <p className="text-sm text-red-600 text-center font-medium">
-              {serverError}
-            </p>
-          </div>
-        )}
-
-        {/* دکمه ارسال */}
-        <button
+      {/* دکمه ثبت */}
+      <div className="flex justify-stretch sm:justify-end">
+        <Button
           type="submit"
+          color="primary"
+          isLoading={loading}
           disabled={loading}
-          className="bg-blue-600 text-white py-3.5 rounded-xl font-bold hover:bg-blue-700 disabled:opacity-60 transition-all shadow-lg shadow-blue-200 active:scale-95 mt-2"
+          className="h-12 w-full rounded-2xl bg-blue-600 px-10 font-bold text-white shadow-lg shadow-blue-100 transition-colors hover:bg-blue-700 sm:w-auto"
         >
-          {loading ? (
-            <span className="flex items-center justify-center gap-2">
-               در حال پردازش...
-            </span>
-          ) : (
-            submitText
-          )}
-        </button>
-      </form>
-    </div>
+          {isEdit ? "ذخیره تغییرات" : "ثبت دسته‌بندی"}
+        </Button>
+      </div>
+    </form>
   );
 }

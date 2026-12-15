@@ -94,7 +94,8 @@ const otpCodeSchema = z
     invalid_type_error: "کد معتبر نیست",
   })
   .trim()
-  .regex(/^\d{6}$/, "کد باید 6 رقم باشد").min(1,"کد اجباری است ");
+  .regex(/^\d{6}$/, "کد باید 6 رقم باشد")
+  .min(1, "کد اجباری است ");
 
 const optionalOtpCodeSchema = z.preprocess(
   emptyStringToUndefined,
@@ -117,6 +118,8 @@ const optionalStringSchema = z.preprocess(
 export const sendOtpSchema = z
   .object({
     ...contactFields,
+    name: nameSchema.optional(),
+    role: optionalStringSchema,
     type: z.enum(["login", "register"], {
       required_error: "نوع درخواست الزامی است",
       invalid_type_error: "نوع درخواست معتبر نیست",
@@ -137,6 +140,11 @@ export const registerSchema = z
   .superRefine(validateContact);
 
 export const registerSendOtpSchema = registerSchema;
+
+export const verifyOtpSchema = z.object({
+  challengeId: z.string().trim().min(1, "شناسه امنیتی الزامی است"),
+  code: z.string().trim().regex(/^\d{6}$/, "کد باید 6 رقم باشد"),
+});
 
 export const registerVerifyOtpSchema = z
   .object({

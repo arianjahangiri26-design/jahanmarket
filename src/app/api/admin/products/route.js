@@ -1,113 +1,186 @@
-// app/api/admin/products/route.js
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
+import { getServerSession } from "next-auth/next";
 
-import connectToDatabase from "@/lib/database/db";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
+import Category from "@/models/Category";
 import Product from "@/models/product";
-import "@/models/Category";
-import "@/models/users";
- 
- export async function GET() {
-  try {
-    await connectToDatabase();
-    const products = await Product.find()
-      .populate("category")
-      .populate("createdBy", "name email")
-      .sort({ createdAt: -1 });
+import { productSchema } from "@/lib/validators/admin/product/product.schema";
+import { removeUploadFile, saveBannerImage } from "@/lib/upload-manager/server/uploadFileHelperServer";
+import connectToDatabase from "@/lib/database/db";
 
-    return NextResponse.json({ success: true, data: products });
-  } catch (error) {
-    console.error("GET PRODUCTS ERROR:", error);
-    return NextResponse.json(
-      { success: false, message: "خطا در دریافت لیست محصولات" },
-      { status: 500 }
-    );
+const DEFAULT_PAGE = 1;
+const DEFAULT_LIMIT = 10;
+const MAX_LIMIT = 100;
+
+function jsonError(message, status = 400) {
+  return NextResponse.json({ success: false, error: message }, { status });
+}
+
+async function requireAdmin() {
+  const session = await getServerSession(authOptions);
+  if (session?.user?.role === "admin") {
+    return session;
+  }
+  return null;
+}
+
+function parseJsonField(formData, key, fallback) {
+  const value = formData.get(key);
+  if (value === null || value === "") return fallback;
+  try {
+    return JSON.parse(String(value));
+  } catch {
+    return fallback;
   }
 }
 
-export async function POST(req) {
+function getFormString(formData, key, fallback = "") {
+  const value = formData.get(key);
+  return value === null ? fallback : String(value).trim();
+}
+
+export async function POST(request) {
+  const rollbackImages = [];
+
   try {
+    // ۱. بررسی احراز هویت و دسترسی ادمین از طریق سشن
+    const session = await requireAdmin();
+    if (!session) {
+      return jsonError("دسترسی غیرمجاز", 401);
+    }
+
+    const userId = session.user?.id || session.user?._id;
+    if (!userId) {
+      return jsonError("شناسه کاربر در سشن یافت نشد", 401);
+    }
+
     await connectToDatabase();
+    const formData = await request.formData();
 
-    const session = await getServerSession(authOptions);
-    if (!session?.user?.id) {
-      return NextResponse.json(
-        { success: false, message: "لطفاً ابتدا وارد حساب کاربری خود شوید" },
-        { status: 401 }
-      );
+    // ۲. استخراج داده‌ها
+    const rawData = {
+      name: getFormString(formData, "name"),
+      slug: getFormString(formData, "slug"),
+      price: Number(formData.get("price")),
+      salePrice: formData.get("salePrice") ? Number(formData.get("salePrice")) : null,
+      stock: Number(formData.get("stock")),
+      category: getFormString(formData, "category"),
+      description: getFormString(formData, "description"),
+      summary: getFormString(formData, "summary"),
+      brand: getFormString(formData, "brand"),
+      sku: getFormString(formData, "sku"),
+      isActive: getFormString(formData, "isActive", "true") === "true",
+      seo: parseJsonField(formData, "seo", {}),
+      features: parseJsonField(formData, "features", []),
+    };
+
+    // ۳. اعتبارسنجی با Schema
+    const validation = productSchema.safeParse(rawData);
+    if (!validation.success) {
+      const issue = validation.error.issues[0];
+      return jsonError(issue ? `${issue.path.join(".")}: ${issue.message}` : "داده‌های ورودی نامعتبر است", 400);
     }
 
-    const data = await req.formData();
-
-    const name = data.get("name");
-    const price = Number(data.get("price")) || 0;
-    const stock = Number(data.get("stock")) || 0;
-    const discountprice = Number(data.get("discountprice")) || 0;
-    const category = data.get("category");
-    const isActive = data.get("isActive") === "true";
-    const description = data.get("description") || "";
-
-    if (!name || !category || !price) {
-      return NextResponse.json(
-        { success: false, message: "لطفاً فیلدهای اجباری (نام، قیمت و دسته‌بندی) را تکمیل کنید" },
-        { status: 400 }
-      );
+    // ۴. بررسی وجود دسته‌بندی
+    const categoryExists = await Category.exists({ _id: rawData.category });
+    if (!categoryExists) {
+      return jsonError("دسته‌بندی یافت نشد", 404);
     }
 
-    // مشخصات فنی
-    let features = [];
-    try {
-      features = JSON.parse(data.get("features") || "[]");
-    } catch {
-      features = [];
+    // ۵. ساخت اسلاگ یکتا
+    let slug = rawData.slug || rawData.name.toLowerCase().replace(/[^a-z0-9آ-ی]/g, "-").replace(/-+/g, "-");
+    const slugExists = await Product.exists({ slug });
+    if (slugExists) {
+      slug = `${slug}-${Date.now()}`;
     }
 
-    // ۱. استخراج تصاویری که از کتابخانه انتخاب شده‌اند
-    let existingImages = [];
-    try {
-      const rawExisting = data.get("existingImages");
-      const parsed = JSON.parse(rawExisting || "[]");
-      existingImages = Array.isArray(parsed) ? parsed : [];
-    } catch {
-      existingImages = [];
+    // ۶. ذخیره و آپلود تصاویر
+    const files = formData.getAll("images");
+    const imageUrls = [];
+
+    for (const file of files) {
+      if (file && typeof file.arrayBuffer === "function" && file.size > 0) {
+        const url = await saveBannerImage(file);
+        if (url) {
+          imageUrls.push(url);
+          rollbackImages.push(url);
+        }
+      }
     }
 
-    // ۲. ذخیره‌سازی تصاویر جدید آپلودی از سیستم کاربر
-    const files = data.getAll("images");
-    const { uploaded, duplicates } = await saveUploadedFiles(files);
-
-    // ۳. ادغام تصاویر کتابخانه و تصاویر جدید
-    const finalImages = [...existingImages, ...uploaded];
-
-    const newProduct = await Product.create({
-      name,
-      stock,
-      price,
-      discountprice,
-      category,
-      isActive,
-      description,
-      features,
-      images: finalImages,
-      sold: 0,
-      createdBy: session.user.id,
+    // ۷. ایجاد سند محصول و انتساب createdBy از سشن سرور
+    const product = await Product.create({
+      ...rawData,
+      slug,
+      images: imageUrls,
+      createdBy: userId,
     });
 
+    const populatedProduct = await Product.findById(product._id)
+      .populate("category", "name")
+      .populate("createdBy", "name email")
+      .lean();
+
     return NextResponse.json(
-      {
-        success: true,
-        data: newProduct,
-        message: "محصول با موفقیت ذخیره شد",
-        duplicates,
-      },
+      { success: true, data: populatedProduct },
       { status: 201 }
     );
   } catch (error) {
-    console.error("CREATE PRODUCT ERROR:", error);
-    return NextResponse.json(
-      { success: false, message: error.message || "خطای سرور" },
-      { status: 500 }
-    );
+    console.error("Error creating product:", error);
+
+    // پاکسازی و رول‌بک فایل‌های آپلود شده در صورت بروز هرگونه خطا
+    if (rollbackImages.length > 0) {
+      for (const url of rollbackImages) {
+        await removeUploadFile(url);
+      }
+    }
+
+    const status = error?.status || 500;
+    const message = error?.message || "خطای سرور در ایجاد محصول";
+    return jsonError(message, status);
+  }
+}
+
+export async function GET(request) {
+  try {
+    await connectToDatabase();
+
+    const { searchParams } = new URL(request.url);
+    const page = Math.max(DEFAULT_PAGE, parseInt(searchParams.get("page") || "", 10) || DEFAULT_PAGE);
+    const limit = Math.min(MAX_LIMIT, Math.max(1, parseInt(searchParams.get("limit") || "", 10) || DEFAULT_LIMIT));
+    const category = searchParams.get("category");
+    const isActive = searchParams.get("isActive");
+    const sort = searchParams.get("sort") || "-createdAt";
+
+    const query = {};
+    if (category) query.category = category;
+    if (isActive === "true" || isActive === "false") query.isActive = isActive === "true";
+
+    const [products, total] = await Promise.all([
+      Product.find(query)
+        .populate("category", "name")
+        .populate("createdBy", "name email")
+        .sort(sort)
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+      Product.countDocuments(query),
+    ]);
+
+    return NextResponse.json({
+      success: true,
+      data: {
+        products,
+        pagination: {
+          page,
+          limit,
+          total,
+          pages: Math.ceil(total / limit),
+        },
+      },
+    });
+  } catch (error) {
+    console.error("Error listing products:", error);
+    return jsonError("خطای سرور", 500);
   }
 }

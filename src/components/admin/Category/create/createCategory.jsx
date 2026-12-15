@@ -1,86 +1,120 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+import { FormProvider, useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
-import { useFetch } from "@/hooks/crud/UseCrud"; 
-import { createCategorySchema } from "@/lib/validators/admin/categories/categorie.validation";
-import CategoryForm from "../Form/FormCategory";
-import { FormProvider } from 'react-hook-form';
+import { useSession } from "next-auth/react";
+import { z } from "zod";
 
+import CategoryForm from "./CategoryForm";
+import { useCRUD } from "@/hooks/useCRUD";
+import { useImageManager } from "@/hooks/useImageManager";
 
+/**
+ * ✅ Schema اعتبارسنجی
+ */
+const categorySchema = z.object({
+  name: z.string().min(1, "نام دسته‌بندی الزامی است"),
+  slug: z.string().optional(),
+  description: z.string().optional(),
+  isActive: z.boolean().default(true),
+  createdBy: z.string().optional(),
+});
+
+/**
+ * ✅ Logic ایجاد دسته‌بندی
+ */
 export default function CreateCategoryLogic() {
   const router = useRouter();
   
-  // استفاده از متد request و هوک به صورت استاندارد در لایه بالایی کامپوننت
-  const { request, loading } = useFetch();
+  // ✅ دریافت سشن کاربر جاری
+  const { data: session } = useSession();
+  const userId = session?.user?.id || session?.user?._id || "";
+console.log(session);
+console.log(data);
+console.log("data");
 
-  const [categories, setCategories] = useState([]);
-  const [serverError, setServerError] = useState("");
+  // ✅ CRUD Hook
+  const categories = useCRUD("/api/admin/categories");
 
-  const fetchCategories = async () => {
-    const res = await request({
-      method: "GET",
-      url: "/api/admin/categories",
-    });
+  // ✅ Image Manager Hook
+  const imageManager = useImageManager({
+    uploadUrl: "/api/admin/uploads",
+    checkDuplicates: true,
+  });
 
-    // بر اساس ساختار خروجی useFetch: res.data کل آبجکت پاسخ سرور است و res.data.data آرایه اصلی است.
-    if (res?.success) {
-      setCategories(res?.message?.data  || []);
-    }
-  };
+  // ✅ Form Hook
+  const methods = useForm({
+    resolver: zodResolver(categorySchema),
+    defaultValues: {
+      name: "",
+      slug: "",
+      description: "",
+      isActive: true,
+      createdBy: userId,
+    },
+  });
 
+  // اگر سشن کمی با تاخیر لود شد، مقدار createdBy را در فیلد فرم آپدیت می‌کنیم
   useEffect(() => {
-    fetchCategories();
-  }, []);
- 
-  const handleCreateCategory = async (formData) => {
-    setServerError("");
+    if (userId) {
+      methods.setValue("createdBy", userId);
+    }
+  }, [userId, methods]);
 
+  /**
+   * ✅ ارسال فرم
+   */
+  const onSubmit = async (data) => {
     try {
-      const data = new FormData();
+      const formData = new FormData();
 
-      data.append("name", formData.name);
-      data.append("description", formData.description || "");
-      data.append("parent", formData.parent || "");
-      data.append("isActive", formData.isActive ? "true" : "false");
+      // فیلدهای متنی
+      formData.append("name", data.name.trim());
+      
+      if (data.slug?.trim()) {
+        formData.append("slug", data.slug.trim());
+      }
+      
+      if (data.description?.trim()) {
+        formData.append("description", data.description.trim());
+      }
+      
+      formData.append("isActive", String(data.isActive));
 
-      if (formData.image?.[0]) {
-        data.append("image", formData.image[0]);
+      // ✅ شناسه سازنده (از فرم یا مستقیم از سشن)
+      const creatorId = data.createdBy || userId;
+      if (creatorId) {
+        formData.append("createdBy", creatorId);
       }
 
-      const res = await request({
-        method: "POST",
-        url: "/api/admin/categories",
-        data,
-      });
+      // ✅ تصاویر (از imageManager)
+      if (imageManager?.preparePayload) {
+        imageManager.preparePayload(formData);
+      }
 
-      if (res?.success && res.data?.success) {
+      // ✅ ارسال به API
+      // نکته: هدر Content-Type برای FormData نباید دستی ست شود تا boundary به درستی تنظیم گردد
+      const result = await categories.create(formData);
+
+      if (result.success) {
         router.push("/admin/categories");
-      } else {
-        setServerError(res?.data?.message || res?.error || "خطا در ایجاد دسته‌بندی");
+        router.refresh();
       }
-    } catch {
-      setServerError("خطا در ارتباط با سرور");
+    } catch (err) {
+      console.error("خطای غیرمنتظره:", err);
     }
   };
 
   return (
-    <FormProvider
-      schema={createCategorySchema}
-      defaultValues={{
-        name: "",
-        description: "",
-        image: undefined,
-        parent: "",
-        isActive: true,
-      }}
-    >
+    <FormProvider {...methods}>
       <CategoryForm
-        onSubmit={handleCreateCategory}
-        loading={loading}
-        serverError={serverError}
-        categories={categories}
-        submitText="ساخت دسته‌بندی"
+        onSubmit={onSubmit}
+        loading={categories.loading}
+        imageManager={imageManager}
+        serverError={categories.error || ""}
+        isEdit={false}
       />
     </FormProvider>
   );

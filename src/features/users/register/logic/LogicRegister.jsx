@@ -3,13 +3,15 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useFormContext, useWatch } from "react-hook-form";
+import { useWatch } from "react-hook-form";
 
 import RegisterDesign from "../FormRegister";
 import { useFetch } from "@/hooks/crud/UseCrud";
 import OtpForm from "@/features/auth/otp-verify/OtpForm";
+ 
+import { useForm, FormProvider } from "react-hook-form";
 import { registerSchema } from "@/lib/validators/auth/auth.schema";
-
+ 
 // Iranian mobile number format: starts with 09, followed by 9 digits
 const PHONE_REGEX = /^09\d{9}$/;
 
@@ -24,14 +26,32 @@ function RegisterContent() {
   const [sentOtpTarget, setSentOtpTarget] = useState("");
   // Server-issued challenge id binding this OTP session to the user's data
   const [challengeId, setChallengeId] = useState("");
-
+  
+  // Form for registration (step 1)
+  const registerMethods = useForm({
+    defaultValues: {
+      name: "",
+      email: "",
+      phoneNumber: "",
+    },
+    mode: "onTouched",
+  });
+  
+  // Form for OTP verification (step 2)
+  const otpMethods = useForm({
+    defaultValues: {
+    
+      code: "",
+    },
+    mode: "onTouched",
+  });
+  
   const router = useRouter();
-  const methods = useFormContext();
   const { request, loading } = useFetch();
 
   // Subscribe to live form values so contact availability updates reactively
-  const emailValue = useWatch({ control: methods.control, name: "email" });
-  const phoneValue = useWatch({ control: methods.control, name: "phoneNumber" });
+  const emailValue = useWatch({ control: registerMethods.control, name: "email" });
+  const phoneValue = useWatch({ control: registerMethods.control, name: "phoneNumber" });
 
   // Normalized (trimmed) contact values
   const cleanEmail = String(emailValue || "").trim();
@@ -64,7 +84,7 @@ function RegisterContent() {
    */
   const handleSendOtp = async (formData, targetOverride) => {
     setServerError("");
-    methods.clearErrors?.();
+    registerMethods.clearErrors();
 
     const lockedTarget = sentOtpTarget;
     const requested =
@@ -93,7 +113,7 @@ function RegisterContent() {
     const parsed = registerSchema.safeParse(formDataToValidate);
     if (!parsed.success) {
       const issue = parsed.error.issues?.[0];
-      methods.setError?.(issue?.path?.[0] || "name", {
+      registerMethods.setError(issue?.path?.[0] || "name", {
         type: "manual",
         message: issue?.message || "اطلاعات واردشده معتبر نیست.",
       });
@@ -172,31 +192,35 @@ function RegisterContent() {
 
   /** Resend the OTP to the SAME destination it was originally sent to. */
   const handleResendOtp = async () => {
-    const formData = methods.getValues();
+    const formData = registerMethods.getValues();
     await handleSendOtp(formData, sentOtpTarget || undefined);
   };
 
   return (
     <div>
       {step === 1 && (
-        <RegisterDesign
-          onSubmit={handleSendOtp}
-          serverError={serverError}
-          loading={loading}
-          hasBothContact={hasBothContact}
-          preferredOtpTarget={preferredOtpTarget}
-          setPreferredOtpTarget={setPreferredOtpTarget}
-          handleSubmit={methods.handleSubmit}
-        />
+        <FormProvider {...registerMethods}>
+          <RegisterDesign
+            onSubmit={handleSendOtp}
+            serverError={serverError}
+            loading={loading}
+            hasBothContact={hasBothContact}
+            preferredOtpTarget={preferredOtpTarget}
+            setPreferredOtpTarget={setPreferredOtpTarget}
+            handleSubmit={registerMethods.handleSubmit}
+          />
+        </FormProvider>
       )}
 
       {step === 2 && (
-        <OtpForm
-          loading={loading}
-          handelSendOtp={handleVerifyAndRegister}
-          serverError={serverError}
-          onResend={handleResendOtp}
-        />
+        <FormProvider {...otpMethods}>
+          <OtpForm
+            loading={loading}
+            handelSendOtp={handleVerifyAndRegister}
+            serverError={serverError}
+            onResend={handleResendOtp}
+          />
+        </FormProvider>
       )}
     </div>
   );

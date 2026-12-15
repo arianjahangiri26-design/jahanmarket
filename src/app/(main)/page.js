@@ -3,10 +3,18 @@ import ByCategoriesLogic from "@/components/main/by-category/ByCategoryLogic";
 import { SoldProductsLogic } from "@/components/main/by-sold-products/logic/SoldProductsLogic";
 import ProductShowcaseLogic from "@/components/main/product/showcase/logic/ProductShowcaseLogic";
 import BannerPlacementLogic from "@/components/main/banner/placement/logic/BannerPlacementLogic";
+import { getWebsiteJsonLd } from "@/lib/seo/general-seo/website-json-ld";
 
 export default function HomePage() {
   return (
     <div className="container mx-auto px-4 py-8 lg:px-6">
+            <script
+  type="application/ld+json"
+  dangerouslySetInnerHTML={{
+    __html: JSON.stringify(getWebsiteJsonLd()),
+  }}
+/>
+
       <div className="space-y-12">
         {/* ۱. اسلایدر اصلی بالای صفحه */}
         <section aria-label="بنرهای تبلیغاتی اصلی">

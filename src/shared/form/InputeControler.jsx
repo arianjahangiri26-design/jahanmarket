@@ -11,6 +11,11 @@ export default function ControlledInput({
   startContent = null,
   endContent = null,
   rules = {},
+  // ✅ Filter out non-input props
+  labelClass,
+  containerClass,
+  errorClass,
+  helperText, // ✅ باید این رو اضافه کنی
   // سایر پراپ‌ها
   ...props
 }) {
@@ -61,6 +66,13 @@ export default function ControlledInput({
               </span>
             )}
           </div>
+
+          {/* ✅ نمایش helperText اگر موجود باشد */}
+          {helperText && !error && (
+            <p className="mt-1 px-1 text-xs text-slate-500">
+              {helperText}
+            </p>
+          )}
 
           {error?.message && (
             <p className="mt-1 px-1 text-xs font-medium text-red-500">

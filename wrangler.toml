@@ -5,11 +5,8 @@ compatibility_flags = ["nodejs_compat"]
 
 [assets]
 directory = ".open-next/assets"
-binding = "ASSETS"
 
 [build]
-command = "npm run build:cf"
+   command = "npm run build"
 
-[[routes]]
-pattern = "jahanmarket.com/*"
-zone_name = "jahanmarket.com"
+ 

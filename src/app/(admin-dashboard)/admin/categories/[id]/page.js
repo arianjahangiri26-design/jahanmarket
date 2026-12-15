@@ -1,16 +1,20 @@
- 
+// src/app/admin/categories/edit/[id]/page.jsx
 
 import EditCategoryLogic from '@/components/admin/Category/edite/EditeCategory';
-import React from 'react'
 
-const EditeCategory = () => {
-    return (
-        <div>
+/**
+ * Admin Category Edit Page
+ * @param {{ params: Promise<{ id: string }> }} props
+ */
+export default async function EditCategoryPage({ params }) {
+  // ✅ await کردن params
+  const resolvedParams = await params;
+  const categoryId = resolvedParams.id;
 
-            <EditCategoryLogic />
-
-        </div>
-    );
-};
-
-export default EditeCategory;
+  return (
+    <div>
+      {/* ✅ categoryId رو pass کن */}
+      <EditCategoryLogic categoryId={categoryId} />
+    </div>
+  );
+}

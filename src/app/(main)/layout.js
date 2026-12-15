@@ -24,6 +24,7 @@ export const metadata = {
 export default function RootLayout({ children }) {
   return (
     <SessionProviderWrapper>
+
       {/* اعمال تم آبی گرم و عالی روی بدنه اصلی بخش main */}
       <div dir="rtl" className="flex min-h-screen flex-col bg-[#F8FAFC] text-[#0A2540] antialiased selection:bg-[#0B3C5D]/10 selection:text-[#0B3C5D]">
         {/* هدر سایت */}

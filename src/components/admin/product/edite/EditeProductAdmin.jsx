@@ -1,222 +1,145 @@
-"use client";
+'use client';
 
-import { useEffect, useState, useCallback } from "react";
-import { useParams, useRouter } from "next/navigation";
-import { useForm, FormProvider } from "react-hook-form";
-import { useFetch } from "@/hooks/crud/UseCrud";
-import ProductForm from "../form/FormProductAdmin";
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useForm, FormProvider } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 
-export default function EditProductLogic() {
-  const params = useParams();
-  const id = params?.id;
+import ProductForm from '../form/FormProductAdmin';
+import { useImageManager } from '@/lib/upload-manager/client/useImageUploadManagerClient';
+import { productSchema, productDefaultValues } from '@/lib/validators/admin/product/product.schema';
+import { buildProductFormData } from './CreateProductLogic';
+import { useFetch } from '@/hooks/crud/UseCrud';
+
+export default function EditProductLogic({ productId }) {
   const router = useRouter();
+  const [categories, setCategories] = useState([]);
+  const [serverError, setServerError] = useState('');
+  const [initialLoading, setInitialLoading] = useState(true);
+
+  const { request: apiRequest, loading: submitLoading } = useFetch();
 
   const methods = useForm({
-    defaultValues: {
-      name: "",
-      description: "",
-      price: "",
-      discountprice: 0,
-      stock: "",
-      category: "",
-      isActive: true,
-      features: [],
-    },
-    mode: "all",
+    resolver: zodResolver(productSchema),
+    defaultValues: productDefaultValues,
   });
 
-  const { reset, setError, clearErrors } = methods;
-  const { request, loading } = useFetch();
+  const imageManager = useImageManager({ checkDuplicates: true });
 
-  const [categories, setCategories] = useState([]);
-  const [allUploadedImages, setAllUploadedImages] = useState([]);
-  const [existingImages, setExistingImages] = useState([]);
-  const [selectedFiles, setSelectedFiles] = useState([]);
-  const [newPreviews, setNewPreviews] = useState([]);
-  const [duplicateWarnings, setDuplicateWarnings] = useState([]);
-  const [pageLoading, setPageLoading] = useState(true);
-
+  // واکشی موازی اطلاعات محصول، دسته‌بندی‌ها و تصاویر مدیا
   useEffect(() => {
-    if (!id) return;
+    if (!productId) {
+      setInitialLoading(false);
+      return;
+    }
 
-    let cancelled = false;
+    let isMounted = true;
 
-    const fetchData = async () => {
-      setPageLoading(true);
+    const loadData = async () => {
+      setInitialLoading(true);
+      setServerError('');
 
       try {
-        const catRes = await request({ method: "GET", url: "/api/admin/categories" });
-        if (!cancelled && catRes) {
-          console.log(catRes);
+        const [prodRes, catRes, uploadsRes] = await Promise.all([
+          apiRequest({ url: `/api/admin/products/${productId}`, method: 'GET' }),
+          apiRequest({ url: '/api/admin/categories?page=1&limit=100', method: 'GET' }),
+          apiRequest({ url: '/api/admin/uploads', method: 'GET' }),
+        ]);
 
-          const catData =
-            catRes?.data.message?.data ||
+        if (!isMounted) return;
 
-            catRes?.data?.categories ||
-            (Array.isArray(catRes?.data) ? catRes.data : []);
-          setCategories(Array.isArray(catData) ? catData : []);
+        // تنظیم دسته‌بندی‌ها
+        if (catRes.success) {
+          const rawCat = catRes.data?.data?.items || catRes.data?.items || catRes.data || [];
+          setCategories(Array.isArray(rawCat) ? rawCat : []);
         }
-      } catch {
-        if (!cancelled) setCategories([]);
-      }
 
-      try {
-        const uploadsRes = await request({ method: "GET", url: "/api/admin/uploads" });
-        if (!cancelled && uploadsRes) {
-          const imgs = uploadsRes?.data?.images || [];
-          setAllUploadedImages(Array.isArray(imgs) ? imgs : []);
+        // تنظیم تصاویر کتابخانه
+        if (uploadsRes.success) {
+          const rawUploads = uploadsRes.data?.data || uploadsRes.data?.items || uploadsRes.data || [];
+          imageManager.setAllLibraryImages(Array.isArray(rawUploads) ? rawUploads : []);
         }
-      } catch {
-        if (!cancelled) setAllUploadedImages([]);
-      }
 
-      try {
-        const productRes = await request({ method: "GET", url: `/api/admin/products/${id}` });
-        if (!cancelled && productRes) {
-          const rawProduct = productRes?.data ?? productRes;
-          const product = rawProduct?.data || rawProduct?.product || rawProduct;
+        // پر کردن فیلدهای فرم محصول
+        if (prodRes.success) {
+          const product = prodRes.data?.data || prodRes.data;
 
-          if (product?._id) {
-            setExistingImages(Array.isArray(product.images) ? product.images : []);
-            reset({
-              name: product.name || "",
-              description: product.description || "",
-              price: product.price ?? "",
-              discountprice: product.discountprice ?? 0,
-              stock: product.stock ?? "",
-              category: String(product.category?._id || product.category || ""),
+          if (product) {
+            methods.reset({
+              name: product.name || '',
+              slug: product.slug || '',
+              price: product.price ?? '',
+              salePrice: product.salePrice ?? '',
+              stock: product.stock ?? '',
+              category: product.category?._id || product.category || '',
+              description: product.description || '',
+              summary: product.summary || '',
+              brand: product.brand || '',
+              sku: product.sku || '',
+              seo: {
+                title: product.seo?.title || '',
+                description: product.seo?.description || '',
+              },
+              features: Array.isArray(product.features) ? product.features : [],
               isActive: product.isActive ?? true,
-              features:
-                Array.isArray(product.features) && product.features.length > 0
-                  ? product.features
-                  : [{ title: "", value: "" }],
             });
+
+            if (Array.isArray(product.images)) {
+              imageManager.setExistingImages(product.images);
+            }
           }
+        } else {
+          setServerError(prodRes.error || 'خطا در بارگذاری اطلاعات محصول');
         }
-      } catch (error) {
-        if (!cancelled) {
-          setError("root.serverError", {
-            type: "server",
-            message: "اطلاعات محصول یافت نشد یا در دریافت آن خطایی رخ داد",
-          });
+      } catch (err) {
+        console.error('Fetch error:', err);
+        if (isMounted) {
+          setServerError('خطای غیرمنتظره در ارتباط با سرور');
         }
       } finally {
-        if (!cancelled) setPageLoading(false);
+        if (isMounted) {
+          setInitialLoading(false);
+        }
       }
     };
 
-    fetchData();
+    loadData();
 
     return () => {
-      cancelled = true;
+      isMounted = false;
     };
-  }, [id, reset]);
+  }, [productId, apiRequest]);
 
-  const handleImageChange = useCallback(
-    (e) => {
-      const files = Array.from(e.target.files || []);
-      e.target.value = "";
-      if (!files.length) return;
+  const onSubmit = async (data) => {
+    setServerError('');
 
-      const warnings = [];
-      const validFiles = [];
-      const validPreviews = [];
-
-      for (const file of files) {
-        const cleanName = file.name.replace(/\s+/g, "-").replace(/[^a-zA-Z0-9._-]/g, "");
-        const isDuplicate = allUploadedImages.some((img) => img.endsWith(`-${cleanName}`));
-
-        if (isDuplicate) {
-          warnings.push(file.name);
-        } else {
-          validFiles.push(file);
-          validPreviews.push(URL.createObjectURL(file));
-        }
-      }
-
-      if (warnings.length) setDuplicateWarnings(warnings);
-      if (validFiles.length) {
-        setSelectedFiles((prev) => [...prev, ...validFiles]);
-        setNewPreviews((prev) => [...prev, ...validPreviews]);
-      }
-    },
-    [allUploadedImages]
-  );
-
-  const handleAddFromLibrary = useCallback((imgPath) => {
-    setExistingImages((prev) => (prev.includes(imgPath) ? prev : [...prev, imgPath]));
-  }, []);
-
-  const handleRemoveExistingImage = useCallback((indexToRemove) => {
-    setExistingImages((prev) => prev.filter((_, i) => i !== indexToRemove));
-  }, []);
-
-  const handleRemoveNewImage = useCallback((indexToRemove) => {
-    setNewPreviews((prev) => {
-      const preview = prev[indexToRemove];
-      if (preview?.startsWith("blob:")) URL.revokeObjectURL(preview);
-      return prev.filter((_, i) => i !== indexToRemove);
-    });
-    setSelectedFiles((prev) => prev.filter((_, i) => i !== indexToRemove));
-  }, []);
-
-  const handleReorderExisting = useCallback((fromIndex, toIndex) => {
-    setExistingImages((prev) => {
-      const next = [...prev];
-      const [moved] = next.splice(fromIndex, 1);
-      next.splice(toIndex, 0, moved);
-      return next;
-    });
-  }, []);
-
-  const handleUpdate = async (values) => {
-    clearErrors();
     try {
-      const formData = new FormData();
-      formData.append("name", values.name || "");
-      formData.append("description", values.description || "");
-      formData.append("price", String(values.price || ""));
-      formData.append("discountprice", String(values.discountprice || 0));
-      formData.append("stock", String(values.stock || ""));
-      formData.append("category", values.category || "");
-      formData.append("isActive", values.isActive ? "true" : "false");
-      formData.append("existingImages", JSON.stringify(existingImages));
+      const payload = buildProductFormData(data, imageManager);
 
-      const cleanedFeatures = (values.features || []).filter(
-        (f) => f?.title?.trim() && f?.value?.trim()
-      );
-      formData.append("features", JSON.stringify(cleanedFeatures));
-
-      selectedFiles.forEach((file) => {
-        if (file instanceof File && file.size > 0) {
-          formData.append("images", file);
-        }
+      const result = await apiRequest({
+        url: `/api/admin/products/${productId}`,
+        method: 'PUT',
+        data: payload,
       });
 
-      const res = await request({
-        method: "PUT",
-        url: `/api/admin/products/${id}`,
-        data: formData,
-      });
-
-      if (res?.data?.success || res?.success) {
-        router.push("/admin/product");
-      } else {
-        const message = res?.data?.message || res?.message || "خطایی در ویرایش محصول رخ داد";
-        setError("root.serverError", { type: "server", message });
+      if (!result.success) {
+        throw new Error(result.error || 'خطا در بروزرسانی محصول');
       }
-    } catch (error) {
-      const message = error?.response?.data?.message || "خطا در ذخیره تغییرات";
-      setError("root.serverError", { type: "server", message });
+
+      router.push('/admin/products');
+      router.refresh();
+    } catch (err) {
+      setServerError(err.message || 'خطای غیرمنتظره‌ای رخ داد');
     }
   };
 
-  if (pageLoading) {
+  if (initialLoading) {
     return (
-      <div className="flex h-64 items-center justify-center">
-        <p className="animate-pulse text-sm font-semibold text-blue-600">
-          در حال بارگذاری اطلاعات محصول...
-        </p>
+      <div className="flex min-h-96 items-center justify-center">
+        <div className="text-center">
+          <div className="mx-auto h-12 w-12 animate-spin rounded-full border-4 border-blue-200 border-t-blue-600" />
+          <p className="mt-4 text-sm text-slate-600">در حال دریافت اطلاعات محصول...</p>
+        </div>
       </div>
     );
   }
@@ -224,20 +147,12 @@ export default function EditProductLogic() {
   return (
     <FormProvider {...methods}>
       <ProductForm
-        onSubmit={handleUpdate}
-        loading={loading}
+        onSubmit={onSubmit}
+        loading={submitLoading}
         categories={categories}
-        allUploadedImages={allUploadedImages}
-        existingImages={existingImages}
-        onRemoveExistingImage={handleRemoveExistingImage}
-        onReorderExisting={handleReorderExisting}
-        newImagePreviews={newPreviews}
-        onImageChange={handleImageChange}
-        onRemoveNewImage={handleRemoveNewImage}
-        onAddFromLibrary={handleAddFromLibrary}
-        duplicateWarnings={duplicateWarnings}
-        onClearDuplicateWarnings={() => setDuplicateWarnings([])}
-        isEdit
+        imageManager={imageManager}
+        serverError={serverError}
+        isEdit={true}
       />
     </FormProvider>
   );

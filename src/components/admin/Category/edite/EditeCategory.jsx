@@ -1,123 +1,143 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
-import { useFetch } from "@/hooks/crud/UseCrud";
-import { useForm, FormProvider } from "react-hook-form";
+import { useEffect } from "react";
+import { FormProvider, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
- 
-import CategoryForm from "../Form/FormCategory";
-import { updateCategorySchema } from "@/lib/validators/admin/categories/categorie.validation";
+import { useRouter } from "next/navigation";
+import { z } from "zod";
 
-export default function EditCategoryLogic() {
-  const { id } = useParams();
+import CategoryForm from "./CategoryForm";
+import { useCRUD } from "@/hooks/useCRUD";
+import { useImageManager } from "@/hooks/useImageManager";
+
+/**
+ * ✅ Schema اعتبارسنجی
+ */
+const categorySchema = z.object({
+  name: z.string().min(1, "نام دسته‌بندی الزامی است"),
+  slug: z.string().optional(),
+  description: z.string().optional(),
+  isActive: z.boolean().default(true),
+});
+
+/**
+ * ✅ Logic ویرایش دسته‌بندی
+ * 
+ * @param {string} categoryId - شناسه دسته‌بندی
+ */
+export default function EditCategoryLogic({ categoryId }) {
   const router = useRouter();
 
+  // ✅ CRUD Hook
+  const categories = useCRUD("/api/admin/categories");
+
+  // ✅ Image Manager Hook (تصاویر موجود بعداً set می‌شود)
+  const imageManager = useImageManager({
+    uploadUrl: "/api/admin/uploads",
+    checkDuplicates: true,
+  });
+
+  // ✅ Form Hook
   const methods = useForm({
-    resolver: zodResolver(updateCategorySchema),
+    resolver: zodResolver(categorySchema),
     defaultValues: {
       name: "",
+      slug: "",
       description: "",
-      parent: "",
       isActive: true,
-      image: undefined,
     },
   });
 
-  const { reset } = methods;
-  const { request, loading } = useFetch();
-
-  const [categories, setCategories] = useState([]);
-  const [currentImage, setCurrentImage] = useState(""); 
-  const [serverError, setServerError] = useState("");
-
-  // ۱. دریافت لیست کل دسته‌ها برای انتخاب والد (بدون آی‌دی)
-  const fetchCategories = async () => {
-    const res = await request({
-      method: "GET",
-      url: "/api/admin/categories", // اصلاح شد: لیست کل دسته‌ها
-    });
-
-    if (res?.success) {
-      // توجه: طبق استاندارد خروجی بک‌اند شما، ساختار res.data.data است
-      const list = res.data?.message?.data  || [];
-      // فیلتر کردن دسته‌بندی فعلی برای جلوگیری از انتخاب خود به عنوان والد
-      setCategories(list.filter((c) => c._id !== id));
-    }
-  };
-
-  // ۲. دریافت اطلاعات دقیق دسته فعلی برای پر کردن فیلدها (با آی‌دی)
-  const fetchCategory = async () => {
-    const res = await request({
-      method: "GET",
-      url: `/api/admin/categories/${id}`, // اصلاح شد: اطلاعات همین دسته
-    });
-
-    if (res?.success) {
-      // داده در res.data.data قرار دارد
-      const category = res.data?.message?.data ;
-      if (!category) return;
-
-      if (category.image) {
-        setCurrentImage(category.image);
-      }
-
-      // مقادیر فرم را با مقادیر ثبت‌شده قبلی پر می‌کنیم
-      reset({
-        name: category.name || "",
-        description: category.description || "",
-        parent: category.parent?._id || category.parent || "",
-        isActive: Boolean(category.isActive),
-      });
-    }
-  };
-
+  /**
+   * ✅ بارگذاری اطلاعات دسته‌بندی
+   */
   useEffect(() => {
-    if (!id) return;
-    fetchCategories();
-    fetchCategory();
-  }, [id]);
+    async function loadCategory() {
+      if (!categoryId) return;
 
-  const handleUpdateCategory = async (formData) => {
-    setServerError("");
+      const result = await categories.fetchOne(categoryId);
 
+      if (result.success && result.data) {
+        const category = result.data;
+
+        // پر کردن فرم
+        methods.reset({
+          name: category.name || "",
+          slug: category.slug || "",
+          description: category.description || "",
+          isActive: category.isActive ?? true,
+        });
+
+        // تنظیم تصاویر موجود
+        if (Array.isArray(category.images) && category.images.length > 0) {
+          // برای تنظیم تصاویر موجود باید مستقیماً state را تغییر دهیم
+          // چون useImageManager در ابتدا با آرایه خالی initialize شده
+          imageManager.currentImages.length = 0;
+          imageManager.currentImages.push(...category.images);
+        }
+      }
+    }
+
+    loadCategory();
+  }, [categoryId]);
+
+  /**
+   * ✅ ارسال فرم
+   */
+  const onSubmit = async (data) => {
     try {
-      const data = new FormData();
-      data.append("name", formData.name);
-      data.append("description", formData.description || "");
-      data.append("parent", formData.parent || "");
-      data.append("isActive", formData.isActive ? "true" : "false");
+      const formData = new FormData();
 
-      if (formData.image?.[0]) {
-        data.append("image", formData.image[0]);
+      // فیلدهای متنی
+      formData.append("name", data.name.trim());
+      
+      if (data.slug?.trim()) {
+        formData.append("slug", data.slug.trim());
       }
+      
+      if (data.description?.trim()) {
+        formData.append("description", data.description.trim());
+      }
+      
+      formData.append("isActive", String(data.isActive));
 
-      const res = await request({
-        method: "PUT",
-        url: `/api/admin/categories/${id}`,
-        data,
+      // ✅ تصاویر
+      imageManager.preparePayload(formData);
+
+      // ✅ ارسال به API
+      const result = await categories.update(categoryId, formData, {
+        headers: { "Content-Type": "multipart/form-data" },
       });
-  
-      // چک کردن موفقیت‌آمیز بودن ویرایش
-      if (res?.success && res?.success) {
+
+      if (result.success) {
         router.push("/admin/categories");
-      } else {
-        setServerError(res?.data?.message || res?.error || "خطا در ویرایش دسته‌بندی");
+        router.refresh();
       }
-    } catch {
-      setServerError("خطا در ارتباط با سرور");
+    } catch (err) {
+      console.error("خطای غیرمنتظره:", err);
     }
   };
+
+  // نمایش loading در حین بارگذاری
+  if (categories.loading && !categories.currentItem) {
+    return (
+      <div className="flex min-h-96 items-center justify-center">
+        <div className="text-center">
+          <div className="mx-auto h-12 w-12 animate-spin rounded-full border-4 border-blue-200 border-t-blue-600"></div>
+          <p className="mt-4 text-sm text-slate-600">در حال بارگذاری...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <FormProvider {...methods}>
       <CategoryForm
-        onSubmit={handleUpdateCategory}
-        loading={loading}
-        serverError={serverError}
-        categories={categories}
-        currentImage={currentImage}
-        submitText="ویرایش دسته‌بندی"
+        onSubmit={onSubmit}
+        loading={categories.loading}
+        imageManager={imageManager}
+        serverError={categories.error || ""}
+        isEdit={true}
       />
     </FormProvider>
   );

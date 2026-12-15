@@ -1,109 +1,130 @@
 import connectToDatabase from "@/lib/database/db";
 import users from "@/models/users";
-import { userAuth } from "@/lib/validators/auth/auth.schema";
 import otp from "@/models/otp";
 import { ZodError } from "zod";
-import { resolveAuthContact } from "@/lib/auth/resolveAuthContact";
- 
+import { verifyOtpSchema } from "@/lib/validators/auth/auth.schema";
 import { errorResponse, successResponse } from "@/lib/utils/apiResponse";
 import { hashOtpCode } from "@/lib/auth/otpHash";
- 
-  
+
 const MAX_ATTEMPTS = 5;
 
-const verifyOtp = async (req) => {
+export async function POST(req) {
   try {
     await connectToDatabase();
 
     const body = await req.json();
-    const validatedData = userAuth.parse(body);
+    const { challengeId, code } = verifyOtpSchema.parse(body);
 
-    const {
-      identifier,
-      phoneNumber,
-      email,
-      preferredOtpTarget,
-      AvatarImage,
-      role,
-      name,
-      code,
-    } = validatedData;
-
-    const contact = resolveAuthContact({
-      identifier,
-      phoneNumber,
-      email,
-      preferredOtpTarget,
-    });
-
-    if (contact.error) {
-      return errorResponse(contact.error, 400);
-    }
-
-    const query = contact.email
-      ? { email: contact.email }
-      : { phoneNumber: contact.phoneNumber };
-
-    const existingUser = await users.findOne(query);
-
-    if (existingUser) {
-      return errorResponse("حساب کاربری قبلاً ثبت شده است", 400);
-    }
-
-    const otpDoc = await otp.findOne({ kind: 1, ...query });
+    // Find OTP document by challengeId
+    const otpDoc = await otp.findById(challengeId);
 
     if (!otpDoc) {
-      return errorResponse("کد نامعتبر است", 400);
+      console.log("❌ OTP document not found for challengeId:", challengeId);
+      return errorResponse("درخواست OTP معتبر نیست", 400);
     }
 
+    // Check expiration
     if (otpDoc.expireAt < new Date()) {
+      console.log("❌ OTP expired for challengeId:", challengeId);
       await otp.deleteOne({ _id: otpDoc._id });
-      return errorResponse("کد منقضی شده است", 400);
+      return errorResponse("کد منقضی شده است. لطفاً کد جدید درخواست کنید", 400);
     }
 
+    // Check max attempts
     if ((otpDoc.attempts || 0) >= MAX_ATTEMPTS) {
       await otp.deleteOne({ _id: otpDoc._id });
-      return errorResponse("تعداد تلاش‌های شما بیش از حد مجاز است. کد جدید درخواست کنید", 429);
+      return errorResponse(
+        "تعداد تلاش‌های شما بیش از حد مجاز است. کد جدید درخواست کنید",
+        429
+      );
     }
 
+    // Verify code
     const isCodeValid = otpDoc.code === hashOtpCode(code);
 
     if (!isCodeValid) {
+      console.log("❌ Invalid OTP code. Attempts:", otpDoc.attempts || 0);
       await otp.updateOne({ _id: otpDoc._id }, { $inc: { attempts: 1 } });
-      return errorResponse("کد نامعتبر است", 400);
+      const remainingAttempts = MAX_ATTEMPTS - (otpDoc.attempts || 0) - 1;
+      return errorResponse(
+        `کد نامعتبر است. ${remainingAttempts} تلاش باقی مانده`,
+        400
+      );
     }
 
-    const user = await users.create({
-      name,
-      phoneNumber: contact.phoneNumber || null,
-      email: contact.email || null,
-      AvatarImage,
-      role,
-      IsActive: true,
-      kind: 1,
-    });
+    // Handle based on OTP kind
+    if (otpDoc.kind === 1) {
+      // Registration
+      const query = otpDoc.email
+        ? { email: otpDoc.email }
+        : { phoneNumber: otpDoc.phoneNumber };
 
-    // ✅ باگ رفع شد: قبلاً { id: otpDoc._id } بود که هیچ‌وقت حذف نمی‌کرد
-    await otp.deleteOne({ _id: otpDoc._id });
+      const existingUser = await users.findOne(query);
 
-    // فقط فیلدهای غیرحساس کاربر برگردانده می‌شود، نه کل داکیومنت Mongo
-    const safeUser = {
-      id: user._id.toString(),
-      name: user.name,
-      email: user.email,
-      phoneNumber: user.phoneNumber,
-      role: user.role,
-    };
+      if (existingUser) {
+        await otp.deleteOne({ _id: otpDoc._id });
+        return errorResponse("این حساب کاربری قبلاً ثبت شده است", 400);
+      }
 
-    return successResponse("ثبت نام با موفقیت انجام شد", 201, safeUser);
+      // Create new user
+      const user = await users.create({
+        name: otpDoc.name || "کاربر جدید",
+        phoneNumber: otpDoc.phoneNumber || null,
+        email: otpDoc.email || null,
+        AvatarImage: null,
+        role: otpDoc.role || "user",
+        IsActive: true,
+        kind: 1,
+      });
+
+      await otp.deleteOne({ _id: otpDoc._id });
+
+      const safeUser = {
+        id: user._id.toString(),
+        name: user.name,
+        email: user.email,
+        phoneNumber: user.phoneNumber,
+        role: user.role,
+      };
+
+      return successResponse("ثبت‌نام با موفقیت انجام شد", 201, safeUser);
+      
+    } else if (otpDoc.kind === 2) {
+      // Login
+      const query = otpDoc.email
+        ? { email: otpDoc.email }
+        : { phoneNumber: otpDoc.phoneNumber };
+
+      const user = await users.findOne(query);
+
+      if (!user) {
+        await otp.deleteOne({ _id: otpDoc._id });
+        return errorResponse("کاربری یافت نشد", 404);
+      }
+
+      await otp.deleteOne({ _id: otpDoc._id });
+
+      const safeUser = {
+        id: user._id.toString(),
+        name: user.name,
+        email: user.email,
+        phoneNumber: user.phoneNumber,
+        role: user.role,
+      };
+
+      return successResponse("ورود با موفقیت انجام شد", 200, safeUser);
+    } else {
+      return errorResponse("نوع OTP نامعتبر است", 400);
+    }
   } catch (error) {
     if (error instanceof ZodError) {
-      return errorResponse(error.errors?.[0]?.message || "خطای اعتبارسنجی", 400);
+      return errorResponse(
+        error.errors?.[0]?.message || "خطای اعتبارسنجی",
+        400
+      );
     }
 
-    console.error("Register Error:", error);
+    console.error("OTP Verify Error:", error);
     return errorResponse(error.message || "خطای سرور", 500);
   }
-};
-
-export { verifyOtp as POST };
+}

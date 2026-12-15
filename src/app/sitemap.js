@@ -1,120 +1,74 @@
-import { seoConfig } from '@/lib/seo/seo-config';
+import { seoConfig } from "@/lib/seo/seo-config";
+import connectDB from "@/lib/database/connectDB";
+import Product from "@/models/Product";
+import {
+  getCategoryCatalog,
+  getCategoryTrail,
+} from "@/lib/seo/categories/category-data";
 
-/**
- * Fetches products for the dynamic sitemap.
- * Hits the internal admin products endpoint or returns an empty array safely.
- */
-async function fetchProductsForSitemap() {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
-  
-  try {
-    const res = await fetch(`${baseUrl}/api/admin/products`, {
-      next: { revalidate: 86400 }, // 24-hour cache
-    });
+// Mongoose requires the Node.js runtime.
+export const runtime = "nodejs";
+export const revalidate = 3600;
 
-    if (!res.ok) return [];
+const staticPaths = [
+  "/",
+  "/categories",
+  "/static-pages/about-us",
+  "/static-pages/contact-us",
+  "/static-pages/terms",
+];
 
-    const data = await res.json();
-    const products = data?.data || data?.products || (Array.isArray(data) ? data : []);
+function createSitemapEntry(path, updatedAt) {
+  const url = new URL(path, seoConfig.siteUrl).href;
 
-    return Array.isArray(products) ? products : [];
-  } catch (error) {
-    console.error('[Sitemap Error] Products fetch failed:', error);
-    return [];
-  }
+  if (!updatedAt) return { url };
+
+  const lastModified = new Date(updatedAt);
+  return Number.isFinite(lastModified.getTime())
+    ? { url, lastModified }
+    : { url };
 }
 
-/**
- * Fetches categories for dynamic category routes.
- */
-async function fetchCategoriesForSitemap() {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
+async function getSitemapProducts() {
+  await connectDB();
 
-  try {
-    const res = await fetch(`${baseUrl}/api/admin/categories`, {
-      next: { revalidate: 86400 },
-    });
-
-    if (!res.ok) return [];
-
-    const data = await res.json();
-    const categories = data?.data || data?.categories || (Array.isArray(data) ? data : []);
-
-    return Array.isArray(categories) ? categories : [];
-  } catch (error) {
-    console.error('[Sitemap Error] Categories fetch failed:', error);
-    return [];
-  }
+  return Product.find({ isActive: true })
+    .select("_id updatedAt")
+    .lean();
 }
 
 export default async function sitemap() {
-  const baseUrl = seoConfig.siteUrl;
-
-  // 1. Static Core Pages (Matched with your project directory tree)
-  const staticRoutes = [
-    {
-      url: baseUrl,
-      lastModified: new Date(),
-      changeFrequency: 'daily',
-      priority: 1.0,
-    },
-    {
-      url: `${baseUrl}/categories`,
-      lastModified: new Date(),
-      changeFrequency: 'weekly',
-      priority: 0.9,
-    },
-    {
-      url: `${baseUrl}/static-pages/contact`,
-      lastModified: new Date(),
-      changeFrequency: 'monthly',
-      priority: 0.5,
-    },
-    {
-      url: `${baseUrl}/static-pages/shipping`,
-      lastModified: new Date(),
-      changeFrequency: 'monthly',
-      priority: 0.5,
-    },
-    {
-      url: `${baseUrl}/static-pages/terms`,
-      lastModified: new Date(),
-      changeFrequency: 'monthly',
-      priority: 0.4,
-    },
-  ];
-
-  // 2. Fetch Dynamic Data in Parallel
-  const [products, categories] = await Promise.all([
-    fetchProductsForSitemap(),
-    fetchCategoriesForSitemap(),
+  const [products, { categories, byId }] = await Promise.all([
+    getSitemapProducts(),
+    getCategoryCatalog(),
   ]);
 
-  // 3. Dynamic Products URLs -> /product-details/[id]
-  const productRoutes = products
-    .filter((item) => item?._id || item?.id)
-    .map((item) => {
-      const id = item._id || item.id;
-      return {
-        url: `${baseUrl}/product-details/${id}`,
-        lastModified: item.updatedAt ? new Date(item.updatedAt) : new Date(),
-        changeFrequency: 'weekly',
-        priority: 0.8,
-      };
-    });
+  // Match the canonical product URL used by the product page.
+  const productEntries = products.map(({ _id, updatedAt }) => {
+    const id = encodeURIComponent(String(_id));
+    return createSitemapEntry(`/product-details/${id}`, updatedAt);
+  });
 
-  // 4. Dynamic Categories URLs -> /categories/[slug]
-  const categoryRoutes = categories
-    .filter((cat) => cat?.slug || cat?._id || cat?.id)
-    .map((cat) => {
-      const identifier = cat.slug || cat._id || cat.id;
-      return {
-        url: `${baseUrl}/categories/${identifier}`,
-        lastModified: cat.updatedAt ? new Date(cat.updatedAt) : new Date(),
-        changeFrequency: 'weekly',
-        priority: 0.8,
-      };
-    });
+  const categoryEntries = [];
 
-  return [...staticRoutes, ...categoryRoutes, ...productRoutes];
+  for (const category of categories) {
+    // Reuse the page's hierarchy validation and skip unavailable branches.
+    const trail = getCategoryTrail(category, byId);
+    if (!trail?.length) continue;
+
+    const path = trail
+      .map(({ slug }) => encodeURIComponent(slug))
+      .join("/");
+
+    categoryEntries.push(createSitemapEntry(`/categories/${path}`));
+  }
+
+  const entries = [
+    ...staticPaths.map((path) => createSitemapEntry(path)),
+    ...productEntries,
+    ...categoryEntries,
+  ];
+
+  // Emit each canonical URL once.
+  return [...new Map(entries.map((entry) => [entry.url, entry])).values()];
 }

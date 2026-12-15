@@ -1,31 +1,40 @@
+import { cache } from "react";
 import { notFound } from "next/navigation";
+
+import { generateProductMetadata } from "@/lib/seo";
 import { resolveProductMetadata } from "@/lib/seo/product/product-page-seo";
 import ProductDetailsLogic from "@/components/main/product/productDetails/logic/ProductDetailsLogic";
 import ProductJsonLd from "@/components/seo/ProductJsonLd";
 
-// ۱. تولید متادیتای سئو برای تگ <head>
-export async function generateMetadata({ params }) {
-  const resolvedParams = await params;
-  const { metadata } = await resolveProductMetadata(resolvedParams);
-  return metadata;
-}
+// Share one product lookup between metadata and page rendering.
+const loadProduct = cache(async (paramsKey) => {
+  const params = JSON.parse(paramsKey);
+  const { product, productId } = await resolveProductMetadata(params);
 
-// ۲. رندر صفحه محصول
-export default async function ProductPage({ params }) {
-  const resolvedParams = await params;
-  const { product, productId } = await resolveProductMetadata(resolvedParams);
-
-  if (!product || !productId) {
+  if (!product || !productId || product.isActive === false) {
     notFound();
   }
 
-  return (
-    <div>
-      {/* اسکیما استراکچرد دیتا برای گوگل */}
-      <ProductJsonLd product={product} />
+  // Support older products that do not yet have a stored slug.
+  const slug = product.slug?.trim() || params.slug;
 
-      {/* پاس دادن اطلاعات سرور برای نمایش فوری بدون لودینگ اضافه */}
+  return { product, productId, seoProduct: { ...product, slug } };
+});
+
+export async function generateMetadata({ params }) {
+  const { seoProduct } = await loadProduct(JSON.stringify(await params));
+  return generateProductMetadata(seoProduct);
+}
+
+export default async function ProductPage({ params }) {
+  const { product, productId, seoProduct } = await loadProduct(
+    JSON.stringify(await params),
+  );
+
+  return (
+    <>
+      <ProductJsonLd product={seoProduct} />
       <ProductDetailsLogic id={productId} initialProduct={product} />
-    </div>
+    </>
   );
 }

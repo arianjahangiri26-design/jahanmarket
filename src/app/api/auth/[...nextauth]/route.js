@@ -73,7 +73,8 @@ export const authOptions = {
         }
 
         const isCodeValid = otpDoc.code === hashOtpCode(code);
-
+            console.log(otpDoc.code);
+            
         if (!isCodeValid) {
           await otp.updateOne({ _id: otpDoc._id }, { $inc: { attempts: 1 } });
           throw new Error("کد اشتباه است");
