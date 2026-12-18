@@ -234,7 +234,7 @@ export default function ProductsListLogic() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 bg-white">
-                {filteredProducts.map((product) => {
+                {filteredProducts?.map((product) => {
                   const isDeleting = deletingId === product._id;
                   const thumb = product.images?.[0] || '/placeholder.png';
 
@@ -299,7 +299,7 @@ export default function ProductsListLogic() {
                       <td className="px-6 py-4 whitespace-nowrap text-sm font-medium space-x-3 space-x-reverse">
                         <button
                           type="button"
-                          onClick={() => handleEdit(product._id)}
+                          onClick={() => handleEdit(product.id)}
                           className="text-blue-600 hover:text-blue-800 transition"
                         >
                           ویرایش

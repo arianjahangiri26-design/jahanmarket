@@ -31,14 +31,14 @@ export default function HeroBannerSlide({
         overflow-hidden
         rounded-[32px]
         border
-        border-slate-200/70
-        bg-slate-100
-        shadow-[0_20px_60px_-20px_rgba(15,23,42,0.28)]
+        border-[#2D5A3C]/10
+        bg-[#F4F7F4]
+        shadow-[0_20px_50px_-20px_rgba(45,90,60,0.18)]
         md:h-[400px]
         lg:h-[650px]
       "
     >
-      {/* تصویر دسکتاپ */}
+      {/* Desktop banner image */}
       {desktopImage && (
         <div className="absolute inset-0 hidden md:block">
           <Image
@@ -60,7 +60,7 @@ export default function HeroBannerSlide({
         </div>
       )}
 
-      {/* تصویر موبایل */}
+      {/* Mobile banner image */}
       {mobileImage && (
         <div className="absolute inset-0 block md:hidden">
           <Image
@@ -69,7 +69,7 @@ export default function HeroBannerSlide({
             fill
             priority={isFirst}
             quality={90}
-            sizes="100vw "
+            sizes="100vw"
             className="
               object-cover
               transition-transform
@@ -81,7 +81,7 @@ export default function HeroBannerSlide({
         </div>
       )}
 
-      {/* فقط گرادیانت پایین برای خوانایی متن؛ بدون هاله روی کل تصویر */}
+      {/* Bottom gradient overlay for text readability */}
       {(banner?.title || banner?.description) && (
         <div
           className="
@@ -89,16 +89,16 @@ export default function HeroBannerSlide({
             absolute
             inset-x-0
             bottom-0
-            h-1/3
+            h-1/2
             bg-gradient-to-t
-            from-black/55
-            via-black/15
+            from-[#1B291E]/80
+            via-[#1B291E]/30
             to-transparent
           "
         />
       )}
 
-      {/* افکت شاین بسیار کم‌رنگ و بدون blur */}
+      {/* Subtle hover shine effect */}
       <div
         className="
           pointer-events-none
@@ -109,7 +109,7 @@ export default function HeroBannerSlide({
           -skew-x-12
           bg-gradient-to-r
           from-transparent
-          via-white/10
+          via-white/15
           to-transparent
           opacity-0
           transition-all
@@ -119,7 +119,7 @@ export default function HeroBannerSlide({
         "
       />
 
-      {/* عنوان و توضیحات */}
+      {/* Title and description */}
       {(banner?.title || banner?.description) && (
         <div
           className="
@@ -129,24 +129,25 @@ export default function HeroBannerSlide({
             z-10
             hidden
             max-w-md
+            text-right
             md:block
           "
         >
           {banner?.title && (
-            <h2 className="text-xl font-extrabold text-white drop-shadow-lg lg:text-3xl">
+            <h2 className="text-xl font-extrabold text-white drop-shadow-md lg:text-3xl">
               {banner.title}
             </h2>
           )}
 
           {banner?.description && (
-            <p className="mt-2 text-sm text-white drop-shadow-md lg:text-base">
+            <p className="mt-2 text-sm text-[#FAF9F5]/90 drop-shadow-sm lg:text-base">
               {banner.description}
             </p>
           )}
         </div>
       )}
 
-      {/* برچسب */}
+      {/* Organic badge */}
       <div
         className="
           absolute
@@ -156,12 +157,13 @@ export default function HeroBannerSlide({
           rounded-full
           border
           border-white/20
-          bg-black/20
+          bg-[#232B25]/40
+          backdrop-blur-md
           px-3.5
           py-1
           text-xs
           font-medium
-          text-white
+          text-[#FAF9F5]
         "
       >
         ویژه فروشگاه

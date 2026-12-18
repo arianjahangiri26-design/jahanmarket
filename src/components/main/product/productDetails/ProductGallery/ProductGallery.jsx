@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useCallback } from "react";
 import Image from "next/image";
 import Lightbox from "yet-another-react-lightbox";
 import Zoom from "yet-another-react-lightbox/plugins/zoom";
@@ -12,12 +12,22 @@ import "yet-another-react-lightbox/plugins/thumbnails.css";
 
 import { FaSearchPlus, FaChevronRight, FaChevronLeft } from "react-icons/fa";
 
+// Extract clean image URL from string or media object
+const extractUrl = (item) => {
+  if (!item) return null;
+  if (typeof item === "string" && item.trim()) return item.trim();
+  if (item?.secure_url) return String(item.secure_url).trim();
+  if (item?.url) return String(item.url).trim();
+  return null;
+};
+
 export default function ProductGallery({ images = [], image, title = "محصول" }) {
-  // پاک‌سازی هوشمند و ساخت لیست یکتا
+  // Normalize and deduplicate images list
   const imageList = useMemo(() => {
     const raw = [image, ...(Array.isArray(images) ? images : [])];
-    const clean = [...new Set(raw.filter((i) => typeof i === "string" && i.trim()))];
-    return clean.length > 0 ? clean : ["/images/product-placeholder.png"];
+    const cleaned = raw.map(extractUrl).filter(Boolean);
+    const unique = [...new Set(cleaned)];
+    return unique.length > 0 ? unique : ["/file.svg"];
   }, [images, image]);
 
   const [activeIdx, setActiveIdx] = useState(0);
@@ -25,75 +35,103 @@ export default function ProductGallery({ images = [], image, title = "محصول
   const [touchStartX, setTouchStartX] = useState(null);
 
   const total = imageList.length;
-  const next = (e) => { e?.stopPropagation(); setActiveIdx((i) => (i + 1) % total); };
-  const prev = (e) => { e?.stopPropagation(); setActiveIdx((i) => (i - 1 + total) % total); };
 
-  // ژست لمسی (Swipe) برای تجربه عالی روی موبایل
+  // Navigation handlers
+  const handleNext = useCallback(
+    (e) => {
+      e?.stopPropagation();
+      setActiveIdx((prev) => (prev + 1) % total);
+    },
+    [total]
+  );
+
+  const handlePrev = useCallback(
+    (e) => {
+      e?.stopPropagation();
+      setActiveIdx((prev) => (prev - 1 + total) % total);
+    },
+    [total]
+  );
+
+  // Swipe gesture for mobile touch support
+  const handleTouchStart = (e) => {
+    setTouchStartX(e.targetTouches[0].clientX);
+  };
+
   const handleTouchEnd = (e) => {
     if (touchStartX === null) return;
     const diff = touchStartX - e.changedTouches[0].clientX;
-    if (diff > 40) next();
-    if (diff < -40) prev();
+    if (diff > 45) handleNext();
+    if (diff < -45) handlePrev();
     setTouchStartX(null);
   };
 
+  // Format slides for lightbox
+  const slides = useMemo(
+    () => imageList.map((src) => ({ src })),
+    [imageList]
+  );
+
   return (
     <>
-      <div className="sticky top-24 select-none rounded-3xl border border-slate-100 bg-white p-3 sm:p-4 shadow-xl shadow-slate-100/60">
-        {/* کانتینر تصویر اصلی */}
+      <div className="sticky top-24 select-none rounded-[26px] border border-stone-200/80 bg-[#FDFDFC] p-3 sm:p-4 shadow-[0_4px_24px_-6px_rgba(35,43,37,0.05)]">
+        {/* Main image viewer */}
         <div
-          onTouchStart={(e) => setTouchStartX(e.targetTouches[0].clientX)}
+          onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
           onClick={() => setIsOpen(true)}
-          className="group relative aspect-square w-full cursor-zoom-in overflow-hidden rounded-2xl bg-gradient-to-b from-slate-50 to-slate-100/60"
+          className="group relative aspect-square w-full cursor-zoom-in overflow-hidden rounded-[20px] bg-gradient-to-b from-[#F7F8F5] via-[#F2F5F0] to-[#E9EFE7]/80"
         >
-          {/* دکمه ذره‌بین */}
+          {/* Zoom trigger button */}
           <button
             type="button"
-            className="absolute left-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-xl bg-white/80 text-slate-700 shadow-sm backdrop-blur-md transition-all hover:scale-110 hover:bg-blue-600 hover:text-white"
-            title="بزرگ‌نمایی"
+            className="absolute left-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-xl bg-white/85 text-[#2D5A3C] shadow-sm backdrop-blur-md transition-all duration-300 hover:scale-105 hover:bg-[#2D5A3C] hover:text-white"
+            title="بزرگ‌نمایی تصویر"
+            aria-label="بزرگ‌نمایی تصویر"
           >
             <FaSearchPlus className="text-xs" />
           </button>
 
-          {/* تصویر فعال */}
+          {/* Active featured image */}
           <Image
             src={imageList[activeIdx]}
-            alt={`${title} - ${activeIdx + 1}`}
+            alt={`${title} - تصویر ${activeIdx + 1}`}
             fill
             priority
-            sizes="(max-width: 768px) 100vw, 500px"
-            className="object-contain p-4 transition-transform duration-300 group-hover:scale-105"
+            sizes="(max-width: 768px) 100vw, 520px"
+            className="object-contain p-4 transition-transform duration-500 ease-out group-hover:scale-105"
           />
 
-          {/* کنترل‌های ورق زدن (فقط در صورت وجود بیش از ۱ تصویر) */}
+          {/* Slider controls (when multiple images exist) */}
           {total > 1 && (
             <>
               <button
                 type="button"
-                onClick={prev}
-                className="absolute left-3 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-slate-700 shadow-md backdrop-blur-sm transition-all hover:scale-110 hover:bg-blue-600 hover:text-white sm:opacity-0 sm:group-hover:opacity-100"
+                onClick={handlePrev}
+                aria-label="تصویر قبلی"
+                className="absolute left-3 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-stone-700 shadow-md backdrop-blur-sm transition-all duration-200 hover:scale-110 hover:bg-[#2D5A3C] hover:text-white sm:opacity-0 sm:group-hover:opacity-100"
               >
                 <FaChevronLeft className="text-xs" />
               </button>
 
               <button
                 type="button"
-                onClick={next}
-                className="absolute right-3 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-slate-700 shadow-md backdrop-blur-sm transition-all hover:scale-110 hover:bg-blue-600 hover:text-white sm:opacity-0 sm:group-hover:opacity-100"
+                onClick={handleNext}
+                aria-label="تصویر بعدی"
+                className="absolute right-3 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-stone-700 shadow-md backdrop-blur-sm transition-all duration-200 hover:scale-110 hover:bg-[#2D5A3C] hover:text-white sm:opacity-0 sm:group-hover:opacity-100"
               >
                 <FaChevronRight className="text-xs" />
               </button>
 
-              {/* نشانگر مینیمال شماره عکس */}
-              <div className="absolute right-3 top-3 z-10 rounded-full bg-slate-900/60 px-2.5 py-0.5 text-[11px] font-bold text-white backdrop-blur-md">
-                {activeIdx + 1} / {total}
+              {/* Counter indicator */}
+              <div className="absolute right-3 top-3 z-10 rounded-full bg-stone-900/65 px-2.5 py-0.5 text-[11px] font-bold text-white backdrop-blur-md">
+                {(activeIdx + 1).toLocaleString("fa-IR")} / {total.toLocaleString("fa-IR")}
               </div>
             </>
           )}
         </div>
 
-        {/* لیست تصاویر بندانگشتی (Thumbnails) */}
+        {/* Thumbnail ribbon */}
         {total > 1 && (
           <div className="mt-3 flex gap-2.5 overflow-x-auto pb-1 scrollbar-none">
             {imageList.map((img, idx) => (
@@ -101,25 +139,32 @@ export default function ProductGallery({ images = [], image, title = "محصول
                 key={`${img}-${idx}`}
                 type="button"
                 onClick={() => setActiveIdx(idx)}
-                className={`relative h-16 w-16 sm:h-[72px] sm:w-[72px] shrink-0 overflow-hidden rounded-xl border-2 bg-white transition-all duration-200 ${
+                aria-label={`انتخاب تصویر ${idx + 1}`}
+                className={`relative h-16 w-16 sm:h-[72px] sm:w-[72px] shrink-0 overflow-hidden rounded-[14px] border-2 bg-white transition-all duration-200 ${
                   idx === activeIdx
-                    ? "border-blue-600 ring-2 ring-blue-500/20 scale-100"
-                    : "border-slate-200/80 opacity-60 hover:opacity-100 hover:border-slate-300"
+                    ? "border-[#2D5A3C] ring-2 ring-[#2D5A3C]/20 scale-100"
+                    : "border-stone-200/80 opacity-60 hover:opacity-100 hover:border-stone-300"
                 }`}
               >
-                <Image src={img} alt={`thumb-${idx}`} fill sizes="72px" className="object-contain p-1" />
+                <Image
+                  src={img}
+                  alt={`thumbnail-${idx}`}
+                  fill
+                  sizes="72px"
+                  className="object-contain p-1.5"
+                />
               </button>
             ))}
           </div>
         )}
       </div>
 
-      {/* لایت‌باکس با قابلیت زوم دوضرب و حرکات لمسی */}
+      {/* Lightbox viewer */}
       <Lightbox
         open={isOpen}
         close={() => setIsOpen(false)}
         index={activeIdx}
-        slides={useMemo(() => imageList.map((src) => ({ src })), [imageList])}
+        slides={slides}
         on={{ view: ({ index }) => setActiveIdx(index) }}
         plugins={[Zoom, Thumbnails, Fullscreen]}
         zoom={{ maxZoomPixelRatio: 3, scrollToZoom: true }}

@@ -11,14 +11,10 @@ import {
 export const AUTH_USER_MENU = [
   {
     label: "پروفایل",
-    href: "/profile",
+    href: "/user-panel",
     icon: User,
   },
-  {
-    label: "داشبورد",
-    href: "/dashboard",
-    icon: LayoutDashboard,
-  },
+ 
   {
     label: "علاقه‌مندی‌ها",
     href: "/favorites",
@@ -26,7 +22,7 @@ export const AUTH_USER_MENU = [
   },
   {
     label: "سفارش‌ها",
-    href: "/orders",
+    href: "/user-panel/orders",
     icon: ShoppingBag,
   },
 ];

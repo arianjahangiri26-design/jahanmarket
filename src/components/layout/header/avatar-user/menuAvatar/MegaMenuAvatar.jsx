@@ -19,13 +19,14 @@ export default function MegaMenu() {
             href={item.href}
             className={`group relative py-2 text-sm font-semibold transition-all duration-200 ${
               isActive
-                ? "font-black text-[#0B3C5D]"
-                : "text-[#5F7893] hover:text-[#0B3C5D]"
+                ? "font-black text-[#2D5A3C]"
+                : "text-[#5A655C] hover:text-[#2D5A3C]"
             }`}
           >
             {item.label}
+            {/* Active underline indicator */}
             <span
-              className={`absolute bottom-0 right-0 h-0.5 rounded-full bg-[#0B3C5D] transition-all duration-300 ${
+              className={`absolute bottom-0 right-0 h-0.5 rounded-full bg-[#2D5A3C] transition-all duration-300 ${
                 isActive ? "w-full" : "w-0 group-hover:w-full"
               }`}
             />

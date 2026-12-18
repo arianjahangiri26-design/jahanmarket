@@ -35,7 +35,7 @@ export default function CreateAddressLogic() {
       const isSuccess = response?.success || response?.data?.success;
 
       if (isSuccess) {
-        router.push("/profile/addresses");
+        router.push("/");
         router.refresh();
         return;
       }

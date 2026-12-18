@@ -3,6 +3,7 @@
 
 import React from "react";
 import { MapPin, ChevronLeft, Map, CheckCircle2, Loader2 } from "lucide-react";
+import Link from "next/link";
 
 /**
  * UI-only component for displaying the address selection section.
@@ -39,13 +40,13 @@ export function CheckoutAddressDesign({
         </div>
         <div className="rounded-3xl border border-dashed border-slate-200 bg-slate-50/50 p-8 text-center">
           <p className="font-bold text-slate-500">هیچ آدرسی ثبت نشده است.</p>
-          <button
-            type="button"
+          <Link
+          href={"/user-panel/addresses"}
             className="mt-4 inline-flex items-center gap-1 text-sm font-bold text-blue-600 hover:underline"
           >
             ثبت آدرس جدید
             <ChevronLeft className="h-4 w-4" />
-          </button>
+          </Link>
         </div>
       </div>
     );

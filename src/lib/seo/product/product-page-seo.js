@@ -18,7 +18,7 @@ export async function resolveProductMetadata(params) {
     }
 
     // Connect directly to DB (avoids local HTTP fetch ECONNREFUSED in SSR/Build)
-    await connectDB();
+    await connectToDatabase();
 
     // Extract identifier (slug or id) and decode URI encoding (especially for Persian slugs)
     const rawParam = params.slug || params.id;

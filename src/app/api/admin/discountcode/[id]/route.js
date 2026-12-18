@@ -1,129 +1,205 @@
-// app/api/admin/discounts/[id]/route.js
-import connectToDatabase from "@/lib/database/db";
- 
- 
+import mongoose from "mongoose";
 import { ZodError } from "zod";
-import { updateDiscountSchema } from "@/lib/validators/admin/discounts/discount.validation";
+
+import connectToDatabase from "@/lib/database/db";
 import { errorResponse, successResponse } from "@/lib/utils/apiResponse";
- 
-import category from "@/models/Category";
+import { updateDiscountSchema } from "@/lib/validators/admin/discounts/discount.validation";
 import DiscountCode from "@/models/discountcode";
- 
- 
+import Category from "@/models/Category";
+
+// Force Node.js runtime and dynamic execution for route handler
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
 /**
- * GET /api/admin/discounts/:id
- * Get single discount details
+ * GET /api/admin/discounts/[id]
+ * Retrieves full details for a single discount code.
+ * 
+ * @param {Request} _req - Incoming HTTP request (unused)
+ * @param {Object} context - Route context
+ * @param {Promise<{ id: string }>} context.params - Async route params (Next.js 15+)
+ * @returns {Promise<NextResponse>} JSON response with discount details
  */
-export async function GET(req, { params }) {
+export async function GET(_req, { params }) {
   try {
     await connectToDatabase();
     const { id } = await params;
 
-    const DiscountCode = await DiscountCode.findById(id).populate("category", "_id name");
-
-    if (!DiscountCode) {
+    if (!mongoose.isValidObjectId(id)) {
       return errorResponse({
+        message: "شناسه کد تخفیف نامعتبر است",
+        status: 400,
+      });
+    }
+
+    const discount = await DiscountCode.findById(id)
+      .populate("category", "_id name")
+      .lean();
+
+    if (!discount) {
+      return errorResponse({
+        message: "کد تخفیف یافت نشد",
         status: 404,
-        message: "DiscountCode not found",
       });
     }
 
     return successResponse({
-      data: DiscountCode,
-      message: "DiscountCode fetched successfully",
+      data: discount,
+      message: "اطلاعات کد تخفیف با موفقیت دریافت شد",
+      status: 200,
     });
-  } catch (err) {
+  } catch (error) {
+    console.error("GET Discount Details Error:", error);
     return errorResponse({
+      message: "خطا در دریافت اطلاعات کد تخفیف",
+      error: error.message,
       status: 500,
-      message: err.message,
     });
   }
 }
 
 /**
- * PUT /api/admin/discounts/:id
- * Update existing discount
+ * PUT /api/admin/discounts/[id]
+ * Updates an existing discount code with conflict checks.
+ * 
+ * @param {Request} req - Incoming HTTP request with JSON body
+ * @param {Object} context - Route context
+ * @param {Promise<{ id: string }>} context.params - Async route params (Next.js 15+)
+ * @returns {Promise<NextResponse>} JSON response with updated discount
  */
 export async function PUT(req, { params }) {
   try {
     await connectToDatabase();
     const { id } = await params;
+
+    if (!mongoose.isValidObjectId(id)) {
+      return errorResponse({
+        message: "شناسه کد تخفیف نامعتبر است",
+        status: 400,
+      });
+    }
+
     const body = await req.json();
 
-    // اعتبارسنجی مقادیر ویرایش‌شده با Zod
+    // 1. Validate payload with Zod
     const validatedData = updateDiscountSchema.parse(body);
 
-    // در صورت وجود کد تخفیف جدید، بررسی یکتا بودن آن
+    // 2. Ensure targeted discount exists
+    const discount = await DiscountCode.findById(id);
+    if (!discount) {
+      return errorResponse({
+        message: "کد تخفیف یافت نشد",
+        status: 404,
+      });
+    }
+
+    // 3. Check for code conflict if changed
     if (validatedData.code) {
-      const existingDiscount = await Discount.findOne({
-        code: validatedData.code,
+      const normalizedCode = validatedData.code.trim().toUpperCase();
+      const codeConflict = await DiscountCode.exists({
+        code: normalizedCode,
         _id: { $ne: id },
       });
-      if (existingDiscount) {
+
+      if (codeConflict) {
         return errorResponse({
+          message: "کد تخفیف جدید با یک کد دیگر همخوانی دارد",
+          status: 409,
+        });
+      }
+      validatedData.code = normalizedCode;
+    }
+
+    // 4. Verify category if provided
+    if (validatedData.category) {
+      if (!mongoose.isValidObjectId(validatedData.category)) {
+        return errorResponse({
+          message: "شناسه دسته‌بندی نامعتبر است",
           status: 400,
-          message: "کد تخفیف جدید با یک کد تخفیف دیگر همخوانی دارد",
+        });
+      }
+
+      const categoryExists = await Category.exists({ _id: validatedData.category });
+      if (!categoryExists) {
+        return errorResponse({
+          message: "دسته‌بندی مورد نظر یافت نشد",
+          status: 404,
         });
       }
     }
 
-    const updatedDiscountCode = await DiscountCode.findByIdAndUpdate(
+    // 5. Update discount record
+    const updatedDiscount = await DiscountCode.findByIdAndUpdate(
       id,
-      validatedData,
-      { new: true }
-    );
-
-    if (!updatedDiscountCode) {
-      return errorResponse({
-        status: 404,
-        message: "Discount not found",
-      });
-    }
+      { $set: validatedData },
+      { new: true, runValidators: true }
+    )
+      .populate("category", "_id name")
+      .lean();
 
     return successResponse({
-      data: updatedDiscountCode,
-      message: "DiscountCode updated successfully",
+      data: updatedDiscount,
+      message: "کد تخفیف با موفقیت ویرایش شد",
+      status: 200,
     });
-  } catch (err) {
-    if (err instanceof ZodError) {
+  } catch (error) {
+    console.error("PUT Discount Error:", error);
+
+    if (error instanceof ZodError) {
       return errorResponse({
+        message: error.errors[0]?.message || "داده‌های ورودی نامعتبر است",
+        error: error.flatten().fieldErrors,
         status: 400,
-        message: err.errors[0].message,
       });
     }
 
     return errorResponse({
+      message: "خطای سرور در ویرایش کد تخفیف",
+      error: error.message,
       status: 500,
-      message: "Internal Server Error",
     });
   }
 }
 
 /**
- * DELETE /api/admin/discounts/:id
- * Delete discount
+ * DELETE /api/admin/discounts/[id]
+ * Deletes a discount code permanently.
+ * 
+ * @param {Request} _req - Incoming HTTP request (unused)
+ * @param {Object} context - Route context
+ * @param {Promise<{ id: string }>} context.params - Async route params (Next.js 15+)
+ * @returns {Promise<NextResponse>} JSON response with deletion status
  */
-export async function DELETE(req, { params }) {
+export async function DELETE(_req, { params }) {
   try {
     await connectToDatabase();
     const { id } = await params;
 
-    const deletedDiscount = await DiscountCode.findByIdAndDelete(id);
+    if (!mongoose.isValidObjectId(id)) {
+      return errorResponse({
+        message: "شناسه کد تخفیف نامعتبر است",
+        status: 400,
+      });
+    }
 
+    const deletedDiscount = await DiscountCode.findByIdAndDelete(id);
     if (!deletedDiscount) {
       return errorResponse({
+        message: "کد تخفیف پیدا نشد",
         status: 404,
-        message: "DiscountCode not found",
       });
     }
 
     return successResponse({
-      message: "DiscountCode deleted successfully",
+      message: "کد تخفیف با موفقیت حذف شد",
+      status: 200,
     });
-  } catch (err) {
+  } catch (error) {
+    console.error("DELETE Discount Error:", error);
     return errorResponse({
+      message: "خطا در حذف کد تخفیف",
+      error: error.message,
       status: 500,
-      message: err.message,
     });
   }
 }

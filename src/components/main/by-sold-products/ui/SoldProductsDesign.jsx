@@ -4,104 +4,90 @@ import { useState } from "react";
 import Link from "next/link";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Autoplay } from "swiper/modules";
-import { HiOutlineChevronLeft, HiOutlineChevronRight, HiOutlineEye } from "react-icons/hi";
-import { AiOutlineProduct } from "react-icons/ai";
-import { BiGridAlt } from "react-icons/bi";
+import { LuChevronLeft, LuChevronRight, LuEye, LuLayoutGrid, LuFlame } from "react-icons/lu";
 
 import "swiper/css";
 import ProductCard from "../../product/product-card/ProductCard";
 
-/**
- * Presentational component for rendering sold products.
- * A single section wrapper holds: loading skeleton, empty state and the slider.
- */
-export function SoldProductsDesign({ products = [], loading }) {
-  // Swiper instance is stored via onSwiper instead of ref to avoid null errors.
+export function SoldProductsDesign({ products , loading }) {
   const [swiper, setSwiper] = useState(null);
 
   const productsLength = products.length;
-
-  // True when data is loaded but there is nothing to show.
   const isEmpty = !loading && !productsLength;
-
-  // Hide/disable buttons when there is nothing to navigate.
   const canNavigate = Boolean(swiper) && productsLength > 5;
-
+  console.log(products);
+  
   return (
     <section className="py-10 sm:py-12" dir="rtl">
       <div className="mx-auto max-w-[1550px] px-4 sm:px-6 lg:px-8">
-        <div className="overflow-hidden rounded-[36px] border border-blue-100 bg-white shadow-sm">
-          {/* Top accent */}
-          <div className="h-1 bg-blue-600" />
+        <div className="overflow-hidden rounded-[36px] border border-[#2D5A3C]/15 bg-white shadow-sm">
+          {/* Top botanical accent */}
+          <div className="h-1 bg-gradient-to-r from-[#2D5A3C] via-[#3A6B4E] to-[#C86D51]" />
 
           <div className="p-5 sm:p-8 lg:p-10">
-            {/* Section header */}
+            {/* Header */}
             <div className="mb-8 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
               <div>
-                <div className="mb-4 inline-flex items-center gap-3 rounded-full bg-blue-50 px-4 py-2 text-sm font-bold text-blue-600">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-600 text-white">
-                    <AiOutlineProduct />
+                <div className="mb-4 inline-flex items-center gap-2.5 rounded-full bg-[#EBF1EC] px-4 py-1.5 text-sm font-bold text-[#2D5A3C]">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#2D5A3C] text-[#FAF9F5]">
+                    <LuFlame className="text-sm" />
                   </span>
                   پرفروش‌ترین محصولات
                 </div>
 
-                <h2 className="text-2xl font-black text-slate-800 sm:text-3xl">
-          ببین این محصولات چه غوغایی در فروش به پا کرده‌اند!
+                <h2 className="text-2xl font-black text-[#232B25] sm:text-3xl">
+                  محبوب‌ترین انتخاب‌های سبز شما
                 </h2>
 
-                <p className="mt-3 text-sm text-slate-500 sm:text-base">
-                  محصولات برتر فروشگاه بر اساس تعداد فروش
+                <p className="mt-2 text-sm text-[#5A685D] sm:text-base">
+                  محصولات برتر فروشگاه بر اساس میزان استقبال و رضایت خریداران
                 </p>
               </div>
 
-              {/* "View all" link is only useful when there are products */}
               {!isEmpty && (
                 <Link
                   href="/products"
-                  className="group inline-flex w-fit items-center gap-2 rounded-2xl border border-blue-100 px-5 py-3 text-sm font-bold text-blue-600 transition hover:border-blue-500 hover:bg-blue-50"
+                  className="group inline-flex w-fit items-center gap-2 rounded-2xl border border-[#2D5A3C]/15 bg-[#FAF9F5] px-5 py-3 text-sm font-bold text-[#2D5A3C] transition-all hover:border-[#2D5A3C] hover:bg-[#EBF1EC]"
                 >
-                  <HiOutlineEye className="text-xl" />
+                  <LuEye className="text-lg text-[#3A6B4E]" />
                   مشاهده همه محصولات
-                  <HiOutlineChevronLeft className="transition group-hover:-translate-x-1" />
+                  <LuChevronLeft className="text-lg transition-transform group-hover:-translate-x-1" />
                 </Link>
               )}
             </div>
 
-            {/* Body — always rendered inside the same section */}
+            {/* Content states */}
             {loading ? (
-              /* Loading skeleton */
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                 {Array.from({ length: 5 }).map((_, index) => (
-                  <div key={index} className="rounded-[26px] border border-blue-100 p-4">
-                    <div className="aspect-square animate-pulse rounded-[20px] bg-blue-50" />
-                    <div className="mt-4 h-4 animate-pulse rounded-full bg-slate-100" />
-                    <div className="mt-3 h-3 w-20 animate-pulse rounded-full bg-blue-50" />
+                  <div key={index} className="rounded-[26px] border border-[#2D5A3C]/10 p-4">
+                    <div className="aspect-square animate-pulse rounded-[20px] bg-[#EBF1EC]/60" />
+                    <div className="mt-4 h-4 animate-pulse rounded-full bg-[#F4F7F4]" />
+                    <div className="mt-3 h-3 w-20 animate-pulse rounded-full bg-[#EBF1EC]/50" />
                   </div>
                 ))}
               </div>
             ) : isEmpty ? (
-              /* Empty state */
-              <div className="rounded-[32px] border-2 border-dashed border-blue-100 bg-blue-50/30 px-5 py-16 text-center">
-                <div className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-3xl bg-blue-100 text-blue-500">
-                  <BiGridAlt className="text-4xl" />
+              <div className="rounded-[32px] border-2 border-dashed border-[#2D5A3C]/20 bg-[#FAF9F5] px-5 py-16 text-center">
+                <div className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-3xl bg-[#EBF1EC] text-[#2D5A3C]">
+                  <LuLayoutGrid className="text-4xl" />
                 </div>
 
-                <h3 className="text-xl font-black text-slate-800 sm:text-2xl">
+                <h3 className="text-xl font-black text-[#232B25] sm:text-2xl">
                   هنوز محصولی برای نمایش وجود ندارد
                 </h3>
 
-                <p className="mt-3 text-sm leading-7 text-slate-500 sm:text-base">
+                <p className="mt-3 text-sm leading-7 text-[#5A685D] sm:text-base">
                   پرفروش‌ترین محصولات پس از دریافت اطلاعات نمایش داده می‌شوند.
                 </p>
               </div>
             ) : (
-              /* Products slider */
               <div className="relative group/slider mx-1 sm:mx-3">
                 <Swiper
                   onSwiper={setSwiper}
                   dir="rtl"
                   modules={[Autoplay]}
-                  spaceBetween={28}
+                  spaceBetween={24}
                   slidesPerView={2}
                   autoplay={{
                     delay: 5000,
@@ -109,9 +95,9 @@ export function SoldProductsDesign({ products = [], loading }) {
                     pauseOnMouseEnter: true,
                   }}
                   breakpoints={{
-                    640: { slidesPerView: 3 },
-                    1024: { slidesPerView: 4 },
-                    1440: { slidesPerView: 5 },
+                    640: { slidesPerView: 3, spaceBetween: 20 },
+                    1024: { slidesPerView: 4, spaceBetween: 24 },
+                    1440: { slidesPerView: 5, spaceBetween: 28 },
                   }}
                   className="!py-4"
                 >
@@ -127,26 +113,26 @@ export function SoldProductsDesign({ products = [], loading }) {
                   ))}
                 </Swiper>
 
-                {/* Previous button — right side in RTL */}
+                {/* RTL right button */}
                 <button
                   type="button"
                   onClick={() => swiper?.slidePrev()}
                   disabled={!canNavigate}
                   aria-label="قبلی"
-                  className="absolute right-0 top-1/2 z-10 hidden h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full border border-blue-100 bg-white text-blue-600 shadow-lg transition hover:bg-blue-600 hover:text-white disabled:pointer-events-none disabled:opacity-0 md:flex"
+                  className="absolute right-0 top-1/2 z-10 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-[#2D5A3C]/15 bg-white text-[#2D5A3C] shadow-lg transition-all hover:bg-[#2D5A3C] hover:text-white disabled:pointer-events-none disabled:opacity-0 md:flex"
                 >
-                  <HiOutlineChevronRight className="text-2xl" />
+                  <LuChevronRight className="text-xl" />
                 </button>
 
-                {/* Next button — left side in RTL */}
+                {/* RTL left button */}
                 <button
                   type="button"
                   onClick={() => swiper?.slideNext()}
                   disabled={!canNavigate}
                   aria-label="بعدی"
-                  className="absolute left-0 top-1/2 z-10 hidden h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full border border-blue-100 bg-white text-blue-600 shadow-lg transition hover:bg-blue-600 hover:text-white disabled:pointer-events-none disabled:opacity-0 md:flex"
+                  className="absolute left-0 top-1/2 z-10 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-[#2D5A3C]/15 bg-white text-[#2D5A3C] shadow-lg transition-all hover:bg-[#2D5A3C] hover:text-white disabled:pointer-events-none disabled:opacity-0 md:flex"
                 >
-                  <HiOutlineChevronLeft className="text-2xl" />
+                  <LuChevronLeft className="text-xl" />
                 </button>
               </div>
             )}

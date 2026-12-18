@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useForm, FormProvider } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 
@@ -13,11 +13,14 @@ import { useFetch } from '@/hooks/crud/UseCrud';
 import { buildProductFormData } from '../create/Createproduct';
  
  
-export default function EditProductLogic({ productId }) {
+export default function EditProductLogic( ) {
   const router = useRouter();
+  const params = useParams();
+ const productId=params.id;
   const [categories, setCategories] = useState([]);
   const [serverError, setServerError] = useState('');
   const [initialLoading, setInitialLoading] = useState(true);
+ 
 
   const { request: apiRequest, loading: submitLoading } = useFetch();
 

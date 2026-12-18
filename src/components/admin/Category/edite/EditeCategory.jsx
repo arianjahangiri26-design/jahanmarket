@@ -1,18 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { z } from "zod";
- 
- import useImageManager from "@/lib/upload-manager/client/useImageUploadManagerClient";
+
+import useImageManager from "@/lib/upload-manager/client/useImageUploadManagerClient";
 import CategoryForm from "../Form/FormCategory";
 import { useFetch } from "@/hooks/crud/UseCrud";
 
-/**
- * Validation schema for category editing
- */
+// Validation schema
 const categorySchema = z.object({
   name: z.string().min(1, "نام دسته‌بندی الزامی است"),
   slug: z.string().optional(),
@@ -20,31 +18,43 @@ const categorySchema = z.object({
   isActive: z.boolean().default(true),
 });
 
-/**
- * Component logic for updating an existing category using useFetch
- *
- * @param {Object} props
- * @param {string} props.categoryId - Target category ID
- */
 export default function EditCategoryLogic({ categoryId }) {
   const router = useRouter();
-
-  // State to track initial details fetching status
   const [initialLoading, setInitialLoading] = useState(true);
 
-  // Hook instance for fetching existing category data
-  const { execute: fetchCategory } = useFetch();
+  // Hook instances
+  const fetchHook = useFetch();
+  const updateHook = useFetch();
 
-  // Hook instance for updating category data
-  const { execute: updateCategory, loading: updating, error } = useFetch();
-
-  // Image manager hook for handling category images
   const imageManager = useImageManager({
     uploadUrl: "/api/admin/uploads",
     checkDuplicates: true,
   });
 
-  // React Hook Form instance with Zod schema resolution
+  // Ensure image arrays exist to prevent UI crashes
+  const safeImageManager = useMemo(
+    () => ({
+      ...imageManager,
+      library: imageManager?.library || [],
+      allImages: imageManager?.allImages || [],
+      currentImages: imageManager?.currentImages || [],
+      newPreviews: imageManager?.newPreviews || [],
+      duplicateWarnings: imageManager?.duplicateWarnings || [],
+    }),
+    [imageManager]
+  );
+
+  // Unified runner helper for custom hook or native fetch
+  const executeApi = async (url, options = {}) => {
+    if (typeof fetchHook?.fetchData === "function") return await fetchHook.fetchData(url, options);
+    if (typeof fetchHook?.execute === "function") return await fetchHook.execute(url, options);
+    if (typeof fetchHook === "function") return await fetchHook(url, options);
+
+    const res = await fetch(url, { ...options, cache: "no-store" });
+    return await res.json();
+  };
+
+  // Form setup
   const methods = useForm({
     resolver: zodResolver(categorySchema),
     defaultValues: {
@@ -55,22 +65,22 @@ export default function EditCategoryLogic({ categoryId }) {
     },
   });
 
-  /**
-   * Load existing category details on mount or ID change
-   */
+  // Fetch category data on mount
   useEffect(() => {
+    let isMounted = true;
+
     async function loadCategory() {
       if (!categoryId) return;
 
       try {
         setInitialLoading(true);
+        const res = await executeApi(`/api/admin/categories/${categoryId}`);
+        console.log(res);
+        
+        // Extract category model from response structure (res.data.data or res.data)
+        const category = res?.message?.data ;
 
-        const response = await fetchCategory(`/api/admin/categories/${categoryId}`);
-        // Support nested structure (e.g., response.data or response)
-        const category = response?.data || response;
-
-        if (category) {
-          // Populate form fields
+        if (category && isMounted) {
           methods.reset({
             name: category.name || "",
             slug: category.slug || "",
@@ -78,69 +88,56 @@ export default function EditCategoryLogic({ categoryId }) {
             isActive: category.isActive ?? true,
           });
 
-          // Sync existing images with imageManager
-          if (Array.isArray(category.images) && category.images.length > 0) {
-            imageManager.currentImages.length = 0;
-            imageManager.currentImages.push(...category.images);
+          // Populate existing images (handles single string or array)
+          const rawImages = category.images || (category.image ? [category.image] : []);
+          if (Array.isArray(rawImages) && rawImages.length > 0) {
+            imageManager?.setImages?.(rawImages);
           }
         }
       } catch (err) {
-        console.error("Failed to load category details:", err);
+        console.error("Failed to fetch category:", err);
       } finally {
-        setInitialLoading(false);
+        if (isMounted) setInitialLoading(false);
       }
     }
 
     loadCategory();
+    return () => {
+      isMounted = false;
+    };
   }, [categoryId]);
 
-  /**
-   * Handle form submission to update category
-   *
-   * @param {Object} data - Validated form values
-   */
+  // Form submit handler
   const onSubmit = async (data) => {
     try {
       const formData = new FormData();
-
-      // Append text fields
       formData.append("name", data.name.trim());
-
-      if (data.slug?.trim()) {
-        formData.append("slug", data.slug.trim());
-      }
-
-      if (data.description?.trim()) {
-        formData.append("description", data.description.trim());
-      }
-
+      if (data.slug?.trim()) formData.append("slug", data.slug.trim());
+      if (data.description?.trim()) formData.append("description", data.description.trim());
       formData.append("isActive", String(data.isActive));
 
-      // Append images managed by imageManager
-      imageManager.preparePayload(formData);
+      // Append selected images to formData
+      imageManager?.preparePayload?.(formData);
 
-      // Execute PUT/PATCH request to update category
-      const result = await updateCategory(`/api/admin/categories/${categoryId}`, {
+      const result = await executeApi(`/api/admin/categories/${categoryId}`, {
         method: "PUT",
         body: formData,
       });
 
-      // Handle successful update
       if (result) {
         router.push("/admin/categories");
         router.refresh();
       }
     } catch (err) {
-      console.error("Unexpected error during category update:", err);
+      console.error("Update category failed:", err);
     }
   };
 
-  // Render loading spinner while fetching initial category details
   if (initialLoading) {
     return (
       <div className="flex min-h-96 items-center justify-center">
         <div className="text-center">
-          <div className="mx-auto h-12 w-12 animate-spin rounded-full border-4 border-blue-200 border-t-blue-600"></div>
+          <div className="mx-auto h-12 w-12 animate-spin rounded-full border-4 border-blue-200 border-t-blue-600" />
           <p className="mt-4 text-sm text-slate-600">در حال بارگذاری...</p>
         </div>
       </div>
@@ -151,9 +148,9 @@ export default function EditCategoryLogic({ categoryId }) {
     <FormProvider {...methods}>
       <CategoryForm
         onSubmit={onSubmit}
-        loading={updating}
-        imageManager={imageManager}
-        serverError={error || ""}
+        loading={Boolean(updateHook?.loading || updateHook?.isLoading)}
+        imageManager={safeImageManager}
+        serverError={updateHook?.error || ""}
         isEdit={true}
       />
     </FormProvider>

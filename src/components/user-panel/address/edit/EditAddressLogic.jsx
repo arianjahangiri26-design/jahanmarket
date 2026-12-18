@@ -76,7 +76,7 @@ export default function EditAddressLogic() {
       const isSuccess = response?.success || response?.data?.success;
 
       if (isSuccess) {
-        router.push("/profile/addresses");
+        router.push("/user-panel/addresses");
         router.refresh();
         return;
       }

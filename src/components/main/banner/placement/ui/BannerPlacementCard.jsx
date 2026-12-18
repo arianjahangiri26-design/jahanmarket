@@ -15,16 +15,15 @@ export default function BannerPlacementCard({ banner, isCompact = false }) {
   const isExternal = href.startsWith("http://") || href.startsWith("https://");
   const title = banner.title?.trim() || "بنر تبلیغاتی";
 
-  // Dynamic aspect ratio based on grid density
   const heightClass = isCompact
     ? "h-28 sm:h-36 md:h-44 lg:h-48"
     : "h-36 sm:h-48 md:h-56 lg:h-64";
 
   const cardContent = (
     <div
-      className={`group relative w-full overflow-hidden rounded-2xl transition-transform duration-300 hover:-translate-y-1 ${heightClass}`}
+      className={`group relative w-full overflow-hidden rounded-2xl border border-[#2D5A3C]/10 bg-[#F4F7F4] shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md ${heightClass}`}
     >
-      {/* Desktop Image */}
+      {/* Desktop image */}
       {desktopImage && (
         <Image
           src={desktopImage}
@@ -35,7 +34,7 @@ export default function BannerPlacementCard({ banner, isCompact = false }) {
         />
       )}
 
-      {/* Mobile Image */}
+      {/* Mobile image */}
       {mobileImage && (
         <Image
           src={mobileImage}
@@ -46,9 +45,9 @@ export default function BannerPlacementCard({ banner, isCompact = false }) {
         />
       )}
 
-      {/* Optional Badge */}
+      {/* Herbal badge */}
       {banner.badgeText && (
-        <span className="absolute top-3 right-3 z-10 rounded-lg bg-black/60 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-md">
+        <span className="absolute top-3 right-3 z-10 rounded-lg bg-[#232B25]/60 px-2.5 py-1 text-xs font-semibold text-[#FAF9F5] backdrop-blur-md border border-white/10">
           {banner.badgeText}
         </span>
       )}

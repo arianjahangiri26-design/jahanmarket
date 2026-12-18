@@ -31,15 +31,16 @@ export default function HeroBannerView({ banners = [] }) {
         [&_.swiper-pagination]:!-translate-x-1/2
         [&_.swiper-pagination]:!w-auto
         [&_.swiper-pagination]:!inline-flex
-        [&_.swiper-pagination]:!gap-2
- [&_.swiper-pagination]:!justify-center
+        [&_.swiper-pagination]:!items-center
+        [&_.swiper-pagination]:!justify-center
         [&_.swiper-pagination]:!gap-2
         [&_.swiper-pagination]:!rounded-full
         [&_.swiper-pagination]:!border
-        [&_.swiper-pagination]:!border-white/10
-        [&_.swiper-pagination]:!bg-black/25
+        [&_.swiper-pagination]:!border-white/20
+        [&_.swiper-pagination]:!bg-[#232B25]/40
+        [&_.swiper-pagination]:!backdrop-blur-md
         [&_.swiper-pagination]:!px-4
-        [&_.swiper-pagination]:!py-2.5
+        [&_.swiper-pagination]:!py-2
         [&_.swiper-pagination]:!shadow-lg
 
         [&_.swiper-pagination-bullet]:!m-0
@@ -53,8 +54,8 @@ export default function HeroBannerView({ banners = [] }) {
 
         [&_.swiper-pagination-bullet-active]:!w-8
         [&_.swiper-pagination-bullet-active]:!rounded-full
-        [&_.swiper-pagination-bullet-active]:!bg-white
-        [&_.swiper-pagination-bullet-active]:!shadow-[0_0_12px_rgba(255,255,255,0.7)]
+        [&_.swiper-pagination-bullet-active]:!bg-[#FAF9F5]
+        [&_.swiper-pagination-bullet-active]:!shadow-[0_0_12px_rgba(250,249,245,0.8)]
       "
     >
       <Swiper
@@ -68,7 +69,7 @@ export default function HeroBannerView({ banners = [] }) {
         speed={900}
         effect="fade"
         autoplay={{
-          delay: 4000,
+          delay: 4500,
           disableOnInteraction: false,
           pauseOnMouseEnter: true,
         }}

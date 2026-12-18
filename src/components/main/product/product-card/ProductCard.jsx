@@ -1,92 +1,179 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { HiOutlineShoppingBag } from "react-icons/hi2";
+import { LuShoppingBag, LuCheck } from "react-icons/lu";
 
-const formatPrice = (p) => Number(p || 0).toLocaleString("fa-IR");
-const stripHtml = (t = "") => t.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
-const slugify = (t = "") => String(t).trim().toLowerCase().replace(/\s+/g, "-").replace(/[^\w\u0600-\u06FF-]/g, "");
+const formatPrice = (value) => Number(value || 0).toLocaleString("fa-IR");
 
-export default function ProductCard({ product }) {
-  if (!product?.isActive) return null;
+const stripHtml = (value = "") =>
+  String(value).replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
 
-  const { _id, id, price = 0, createdAt } = product;
+export default function ProductCard({ product, onAddToCart }) {
+  const [isAdded, setIsAdded] = useState(false);
+
+  useEffect(() => {
+    if (!isAdded) return;
+
+    const timeout = setTimeout(() => setIsAdded(false), 1400);
+    return () => clearTimeout(timeout);
+  }, [isAdded]);
+
+  if (!product || product.isActive === false) return null;
+
+  const productId = String(product._id || product.id || "");
+  if (!/^[a-f0-9]{24}$/i.test(productId)) return null;
+
   const title = product.title || product.name || "محصول بدون نام";
-  const isOutOfStock = Number(product.stock ?? product.countInStock ?? product.quantity ?? 0) <= 0;
-  
-  // تصویر و لینک
-  const image = (Array.isArray(product.images) ? product.images[0] : product.image) || "/images/product-placeholder.png";
-  const href = `/product-details/${_id || id}/${slugify(title)}`;
+  const stock = Number(
+    product.stock ?? product.countInStock ?? product.quantity ?? 0
+  );
+  const isOutOfStock = stock <= 0;
 
-  // محاسبات تخفیف و تازگی
-  const discount = Math.min(Math.max(Number(product.discountprice ?? product.discountPrice) || 0, 0), 99);
-  const finalPrice = discount > 0 ? Math.round(price - (price * discount) / 100) : price;
-  const isFresh = createdAt && (new Date() - new Date(createdAt)) / 86400000 <= 3;
-  const desc = stripHtml(product.description || product.shortDescription || "");
+  const originalPrice = Number(product.price) || 0;
+  const salePrice = Number(product.salePrice) || 0;
+  let discountPercent = Math.min(
+    Math.max(Number(product.discountprice ?? product.discountPrice) || 0, 0),
+    99
+  );
+  let finalPrice = originalPrice;
+
+  if (salePrice > 0 && salePrice < originalPrice) {
+    finalPrice = salePrice;
+    discountPercent = Math.round(
+      ((originalPrice - salePrice) / originalPrice) * 100
+    );
+  } else if (discountPercent > 0) {
+    finalPrice = Math.round(
+      originalPrice - (originalPrice * discountPercent) / 100
+    );
+  }
+
+  const rawImage =
+    Array.isArray(product.images) && product.images.length > 0
+      ? product.images[0]
+      : product.image;
+
+  const imageSrc =
+    (typeof rawImage === "string"
+      ? rawImage
+      : rawImage?.secure_url || rawImage?.url) || "/file.svg";
+
+  const ageInDays = product.createdAt
+    ? (Date.now() - new Date(product.createdAt).getTime()) / 86400000
+    : Infinity;
+  const isFresh = ageInDays >= 0 && ageInDays <= 3;
+
+  const rawText =
+    product.summary || product.shortDescription || product.description || "";
+  const cleanSummary =
+    stripHtml(rawText) || "برای مشاهده جزئیات و مشخصات، وارد صفحه محصول شوید.";
+
+  const slug = typeof product.slug === "string" ? product.slug.trim() : "";
+  const productHref = `/product-details/${productId.toLowerCase()}${
+    slug ? `/${encodeURIComponent(slug)}` : ""
+  }`;
+
+  function handleAddToCart(event) {
+    event.preventDefault();
+    event.stopPropagation();
+
+    if (isOutOfStock) return;
+    if (typeof onAddToCart === "function") onAddToCart(product);
+
+    setIsAdded(true);
+  }
 
   return (
-    <Link
-      href={href}
-      className={`group relative mx-auto flex h-full w-full max-w-[320px] flex-col overflow-hidden rounded-[32px] border bg-white transition-all duration-500 hover:-translate-y-2 ${
+    <article
+      className={`group relative mx-auto flex h-full w-full max-w-[325px] flex-col overflow-hidden rounded-[26px] border bg-[#FDFDFC] p-3 transition-all duration-500 ease-out sm:p-3.5 hover:-translate-y-1.5 ${
         isOutOfStock
-          ? "border-slate-200 shadow-sm opacity-85"
-          : "border-[#D9E7F5] shadow-[0_12px_45px_-15px_rgba(11,60,93,0.08)] hover:border-[#93C5FD]/60 hover:shadow-[0_24px_60px_-15px_rgba(11,60,93,0.16)]"
+          ? "border-stone-200/90 opacity-75 shadow-none"
+          : "border-stone-200/80 shadow-[0_4px_24px_-6px_rgba(35,43,37,0.05)] hover:border-[#2D5A3C]/35 hover:shadow-[0_20px_38px_-10px_rgba(45,90,60,0.14)]"
       }`}
     >
-      {/* مدیا و عکس محصول */}
-      <div className="p-4 pb-0">
-        <div className={`relative overflow-hidden rounded-[28px] p-6 transition-colors ${
-          isOutOfStock ? "bg-slate-100" : "bg-gradient-to-br from-blue-50/90 via-blue-100/50 to-slate-50"
-        }`}>
-          {/* بج‌ها */}
-          <div className="absolute right-4 top-4 z-10 flex gap-2">
-            {isOutOfStock ? (
-              <span className="rounded-full bg-slate-600/90 px-3 py-1 text-[12px] font-bold text-white">ناموجود</span>
-            ) : (
-              <>
-                {isFresh && <span className="rounded-full bg-[#0B3C5D] px-3 py-1 text-[12px] font-bold text-white">تازه</span>}
-                {discount > 0 && <span className="rounded-full bg-[#2563EB] px-3 py-1 text-[12px] font-bold text-white">{discount}٪ تخفیف</span>}
-              </>
-            )}
-          </div>
+      <div className="relative aspect-square w-full overflow-hidden rounded-[20px] bg-gradient-to-b from-[#F7F8F5] via-[#F2F5F0] to-[#E9EFE7]/80 p-4">
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(45,90,60,0.08)_0%,transparent_70%)] opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
 
-          <div className="relative h-[240px] w-full overflow-hidden rounded-[20px]">
-            <Image
-              src={image}
-              alt={title}
-              fill
-              sizes="(max-width: 640px) 100vw, 320px"
-              className={`object-contain transition-transform duration-700 group-hover:scale-105 ${
-                isOutOfStock ? "grayscale opacity-60" : ""
-              }`}
-            />
-          </div>
+        <div className="pointer-events-none absolute right-3 top-3 z-10 flex flex-wrap gap-1.5">
+          {isOutOfStock ? (
+            <span className="rounded-full border border-stone-700/20 bg-stone-900/85 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-md">
+              ناموجود
+            </span>
+          ) : (
+            <>
+              {isFresh && (
+                <span className="rounded-full border border-emerald-700/20 bg-[#2D5A3C] px-2.5 py-1 text-[11px] font-semibold text-white shadow-sm">
+                  تازه
+                </span>
+              )}
+
+              {discountPercent > 0 && (
+                <span className="rounded-full border border-orange-700/20 bg-[#C85D3E] px-2.5 py-1 text-[11px] font-bold text-white shadow-sm">
+                  {discountPercent.toLocaleString("fa-IR")}٪ تخفیف
+                </span>
+              )}
+            </>
+          )}
         </div>
+
+        <Link
+          href={productHref}
+          className="relative flex h-full w-full items-center justify-center outline-none"
+          aria-label={title}
+        >
+          <Image
+            src={imageSrc}
+            alt={title}
+            fill
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 320px"
+            className={`object-contain p-2 transition-transform duration-700 ease-out group-hover:scale-106 ${
+              isOutOfStock ? "grayscale opacity-35" : ""
+            }`}
+          />
+        </Link>
       </div>
 
-      {/* اطلاعات محصول */}
-      <div className="flex flex-1 flex-col px-5 pb-5 pt-4 text-right">
-        <h3 className="line-clamp-1 text-[17px] font-bold leading-7 text-[#0A2540] transition-colors group-hover:text-[#0B3C5D]">
-          {title}
+      <div className="flex flex-1 flex-col px-1 pt-3.5 text-right">
+        <span className="text-[11px] font-medium tracking-wide text-[#738276]">
+          سنترا • اصالت و طبیعت
+        </span>
+
+        <h3 className="mt-1 line-clamp-1 text-[15.5px] font-black text-[#1F2923] transition-colors duration-300 group-hover:text-[#2D5A3C]">
+          <Link
+            href={productHref}
+            className="outline-none focus-visible:underline"
+          >
+            {title}
+          </Link>
         </h3>
 
-        <p className="mt-1 line-clamp-2 min-h-[42px] text-[13px] leading-6 text-[#627D98]">
-          {desc || "محصولی با کیفیت و طراحی مدرن برای استفاده روزمره."}
+        <p className="mt-2.5 mb-1 line-clamp-2 min-h-[42px] text-[12.5px] leading-relaxed text-[#6B7D6F]">
+          {cleanSummary}
         </p>
 
-        <div className="mt-4 flex items-end justify-between gap-3 border-t border-[#EAF2F9] pt-4">
-          <div className="flex flex-col justify-end">
+        <div className="mt-auto flex items-center justify-between gap-2 border-t border-stone-200/70 pt-3.5">
+          <div className="flex flex-col justify-center">
             {isOutOfStock ? (
-              <span className="text-[15px] font-bold text-slate-400">در حال حاضر ناموجود</span>
+              <span className="text-[12.5px] font-semibold text-stone-400">
+                در حال حاضر ناموجود
+              </span>
             ) : (
               <>
-                {discount > 0 && (
-                  <span className="text-[12px] font-medium text-[#9FB3C8] line-through">{formatPrice(price)}</span>
+                {discountPercent > 0 && (
+                  <span className="text-[11px] font-medium text-[#C85D3E] line-through">
+                    {formatPrice(originalPrice)}
+                  </span>
                 )}
+
                 <div className="flex items-baseline gap-1">
-                  <span className="text-[26px] font-extrabold tracking-tighter text-[#0A2540]">{formatPrice(finalPrice)}</span>
-                  <span className="text-[14px] font-bold text-[#0B3C5D]">تومان</span>
+                  <span className="text-[20px] font-black tracking-tight text-[#1C261F]">
+                    {formatPrice(finalPrice)}
+                  </span>
+                  <span className="text-[11px] font-bold text-[#2D5A3C]">
+                    تومان
+                  </span>
                 </div>
               </>
             )}
@@ -95,17 +182,30 @@ export default function ProductCard({ product }) {
           <button
             type="button"
             disabled={isOutOfStock}
-            aria-label="افزودن به سبد خرید"
-            className={`flex h-12 w-12 items-center justify-center rounded-[20px] transition-all duration-300 ${
+            onClick={handleAddToCart}
+            aria-label={`افزودن ${title} به سبد خرید`}
+            className={`group/btn relative flex h-10 items-center justify-center gap-1.5 rounded-full px-3.5 text-xs font-bold transition-all duration-300 outline-none focus-visible:ring-2 focus-visible:ring-[#2D5A3C] active:scale-95 ${
               isOutOfStock
-                ? "cursor-not-allowed bg-slate-200 text-slate-400"
-                : "bg-blue-600 text-white shadow-md shadow-[#0B3C5D]/20 hover:bg-sky-500 active:scale-95"
+                ? "cursor-not-allowed bg-stone-100 text-stone-400 border border-stone-200"
+                : isAdded
+                  ? "bg-[#25633C] text-white shadow-md shadow-[#25633C]/25"
+                  : "bg-[#2D5A3C] text-white shadow-sm shadow-[#2D5A3C]/20 hover:bg-[#22462E] hover:shadow-md hover:shadow-[#2D5A3C]/30"
             }`}
           >
-            <HiOutlineShoppingBag className="text-[22px]" />
+            {isAdded ? (
+              <>
+                <LuCheck className="text-base animate-in fade-in zoom-in duration-200" />
+                <span>ثبت شد</span>
+              </>
+            ) : (
+              <>
+                <LuShoppingBag className="text-sm transition-transform duration-300 group-hover/btn:-translate-y-0.5" />
+                <span>خرید</span>
+              </>
+            )}
           </button>
         </div>
       </div>
-    </Link>
+    </article>
   );
 }

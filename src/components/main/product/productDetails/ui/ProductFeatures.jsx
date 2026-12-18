@@ -1,51 +1,74 @@
-import { FaCheckCircle } from "react-icons/fa";
+import { LuCheck, LuListChecks } from "react-icons/lu";
 
-export default function ProductFeatures({ features = [] }) {
-  if (!Array.isArray(features) || features.length === 0) return null;
+function toFeatureText(value) {
+  if (typeof value === "string") return value.trim();
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return String(value);
+  }
+
+  return "";
+}
+
+// Keep only features with a displayable title and value.
+function normalizeFeatures(features) {
+  if (!Array.isArray(features)) return [];
+
+  return features
+    .map((feature) => ({
+      title: toFeatureText(feature?.title),
+      value: toFeatureText(feature?.value),
+    }))
+    .filter(({ title, value }) => title && value);
+}
+
+export default function ProductFeatures({ features }) {
+  const items = normalizeFeatures(features);
+  if (items.length === 0) return null;
 
   return (
-    <section className="mt-10 rounded-[32px] border border-blue-100 bg-white p-5 shadow-xl shadow-blue-100/30 sm:p-7">
-      {/* Section header */}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-5">
-        <div>
-          <h2 className="text-xl font-black text-slate-800 sm:text-2xl">
+    <section
+      dir="rtl"
+      className="mt-10 overflow-hidden rounded-[28px] border border-[#2D5A3C]/15 bg-white shadow-[0_16px_44px_-28px_rgba(45,90,60,0.35)] sm:rounded-[32px]"
+    >
+      {/* Section heading */}
+      <header className="flex items-center gap-3 border-b border-[#2D5A3C]/10 bg-gradient-to-l from-[#EAF2EC] to-[#FAF9F5] px-4 py-5 sm:gap-4 sm:px-7 sm:py-6">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#2D5A3C] text-white sm:h-12 sm:w-12">
+          <LuListChecks aria-hidden="true" className="h-5 w-5" />
+        </span>
+
+        <div className="min-w-0">
+          <h2 className="text-lg font-black text-[#232B25] sm:text-2xl">
             ویژگی‌های محصول
           </h2>
-          <p className="mt-2 text-sm leading-7 text-slate-500">
-            مشخصات اصلی این محصول را می‌توانید در این بخش مشاهده کنید.
+          <p className="mt-1 text-xs leading-6 text-[#5A685D] sm:text-sm">
+            مشخصات محصول در یک نگاه
           </p>
         </div>
+      </header>
 
-        <div className="rounded-full bg-blue-50 px-4 py-2 text-xs font-bold text-blue-700">
-          {features.length} ویژگی
-        </div>
-      </div>
-
-      {/* Features list */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        {features.map((item, index) => (
+      {/* Responsive specification cards */}
+      <dl className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 sm:gap-4 sm:p-6 lg:grid-cols-3">
+        {items.map(({ title, value }, index) => (
           <div
-            key={`${item?.key || "feature"}-${index}`}
-            className="group rounded-[24px] border border-blue-100 bg-gradient-to-br from-blue-50/80 via-white to-cyan-50/70 p-4 transition duration-200 hover:-translate-y-1 hover:shadow-md hover:shadow-blue-100/40"
+            key={`${title}-${index}`}
+            className="min-w-0 rounded-2xl border border-[#2D5A3C]/10 bg-[#F7F9F6] p-4"
           >
-            <div className="flex items-start gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white text-blue-600 shadow-sm">
-                <FaCheckCircle className="text-base" />
-              </div>
+            <dt className="flex items-center gap-2.5 text-sm font-bold text-[#2D5A3C]">
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#E7F0E9]">
+                <LuCheck aria-hidden="true" className="h-4 w-4" />
+              </span>
+              <span className="min-w-0 break-words">{title}</span>
+            </dt>
 
-              <div className="min-w-0 flex-1">
-                <p className="text-xs font-semibold text-slate-500">
-                  {item?.key || "ویژگی"}
-                </p>
-
-                <p className="mt-2 break-words text-sm font-black leading-7 text-slate-800 sm:text-base">
-                  {item?.value || "-"}
-                </p>
-              </div>
-            </div>
+            <dd
+              dir="auto"
+              className="mt-2 break-words text-start text-sm leading-7 text-[#37463D]"
+            >
+              {value}
+            </dd>
           </div>
         ))}
-      </div>
+      </dl>
     </section>
   );
 }

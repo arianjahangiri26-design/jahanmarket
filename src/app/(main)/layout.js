@@ -4,6 +4,7 @@ import Footer from "@/components/layout/footer/Footer";
 import "@/app/globals.css";
 import { SessionProviderWrapper } from "@/components/providers/auth/sesstionProvider";
 import { seoConfig } from "@/lib/seo/seo-config";
+import BotanicalBackground from "@/components/layout/background-image-site/BotanicalBackground";
 
 // اطمینان از وجود پروتکل برای جلوگیری از خطای ERR_INVALID_URL
 const rawSiteUrl = seoConfig?.siteUrl || "http://localhost:3000";
@@ -33,6 +34,8 @@ export default function RootLayout({ children }) {
   return (
     <SessionProviderWrapper>
       {/* اعمال تم مناسب روی بدنه اصلی بخش main */}
+            {/* Animated persistent background */}
+              <BotanicalBackground />
       <div
         dir="rtl"
         className="flex min-h-screen flex-col bg-[#F8FAFC] text-[#0A2540] antialiased selection:bg-[#0B3C5D]/10 selection:text-[#0B3C5D]"

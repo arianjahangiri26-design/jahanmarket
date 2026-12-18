@@ -45,6 +45,11 @@ export default function UserSidebar() {
         path: "/user-panel/favorites",
         icon: Heart,
       },
+        {
+        title: "پروفایل من",
+        path: "/user-panel/setting/profile",
+        icon: Heart,
+      },
       {
         title: "نظرات ثبت شده",
         path: "/user-panel/comments",

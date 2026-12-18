@@ -1,40 +1,93 @@
 import { cache } from "react";
 import { notFound } from "next/navigation";
-  
- import ProductDetailsLogic from "@/components/main/product/productDetails/logic/ProductDetailsLogic";
-import ProductJsonLd from "@/components/seo/ProductJsonLd";
-import { resolveProductMetadata } from "@/lib/seo/product/product-page-seo";
-import { generateProductMetadata } from "@/lib/seo/product/productSeo";
-      
-// Share one product lookup between metadata and page rendering.
-const loadProduct = cache(async (paramsKey) => {
-  const params = JSON.parse(paramsKey);
-  const { product, productId } = await resolveProductMetadata(params);
 
-  if (!product || !productId || product.isActive === false) {
-    notFound();
-  }
+import connectToDatabase from "@/lib/database/db";
+import Product from "@/models/product";
+import Category from "@/models/Category";
+import ProductDetailsLogic from "@/components/main/product/productDetails/logic/ProductDetailsLogic";
+ 
+import {
+  generateProductMetadata,
+  getSiteUrl,
+} from "@/lib/seo/product/productSeo";
+import { createProductJsonLd, serializeJsonLd } from "@/lib/seo/product/json-ld/product-json-ld";
 
-  // Support older products that do not yet have a stored slug.
-  const slug = product.slug?.trim() || params.slug;
+export const runtime = "nodejs";
 
-  return { product, productId, seoProduct: { ...product, slug } };
+async function getRouteId(params) {
+  const { id } = (await params) ?? {};
+  const first = Array.isArray(id) ? id[0] : id;
+  return typeof first === "string" ? first.toLowerCase() : "";
+}
+
+const loadProduct = cache(async (id) => {
+  if (!/^[a-f0-9]{24}$/.test(id)) return null;
+
+  await connectToDatabase();
+
+  const product = await Product.findOne({ _id: id, isActive: true })
+    .select("-createdBy -__v")
+    .populate({ path: "category", select: "name", model: Category })
+    .lean()
+    .exec();
+
+  return product ? JSON.parse(JSON.stringify(product)) : null;
 });
 
+function getCanonicalUrl(product) {
+  const slug = typeof product.slug === "string" ? product.slug.trim() : "";
+  const path = `/product-details/${product._id}${
+    slug ? `/${encodeURIComponent(slug)}` : ""
+  }`;
+
+  const site = getSiteUrl();
+  const origin = /^https?:\/\//i.test(site) ? site : `https://${site}`;
+
+  return new URL(path, origin).href;
+}
+
 export async function generateMetadata({ params }) {
-  const { seoProduct } = await loadProduct(JSON.stringify(await params));
-  return generateProductMetadata(seoProduct);
+  const product = await loadProduct(await getRouteId(params));
+
+  if (!product) return generateProductMetadata(null);
+
+  const metadata = generateProductMetadata(product);
+  const url = getCanonicalUrl(product);
+
+  return {
+    ...metadata,
+    alternates: { ...metadata.alternates, canonical: url },
+    ...(metadata.openGraph && {
+      openGraph: { ...metadata.openGraph, url },
+    }),
+  };
 }
 
 export default async function ProductPage({ params }) {
-  const { product, productId, seoProduct } = await loadProduct(
-    JSON.stringify(await params),
-  );
+  const product = await loadProduct(await getRouteId(params));
+
+  if (!product) notFound();
+
+  const schema = createProductJsonLd(product);
+  const url = getCanonicalUrl(product);
+  const jsonLd = schema && {
+    ...schema,
+    url,
+    ...(schema.offers && !Array.isArray(schema.offers)
+      ? { offers: { ...schema.offers, url } }
+      : {}),
+  };
 
   return (
     <>
-      <ProductJsonLd product={seoProduct} />
-      <ProductDetailsLogic id={productId} initialProduct={product} />
+      {jsonLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
+        />
+      )}
+
+      <ProductDetailsLogic initialProduct={product} />
     </>
   );
 }

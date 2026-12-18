@@ -35,8 +35,15 @@ export function SoldProductsLogic() {
         url: "/api/admin/products",
         method: "GET",
       });
+  const items =
+        result?.data?.data?.products ||
+        result?.data?.products ||
+        result?.products ||
+        [];
 
-      const items = result?.data?.data;
+console.log(`ssssssssssssssssssss${items}`);
+
+
 
       if (Array.isArray(items)) {
         setProducts(items);

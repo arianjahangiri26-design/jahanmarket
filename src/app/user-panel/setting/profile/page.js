@@ -1,5 +1,6 @@
-import EditPhoneUI from "@/components/user-panel/setting/profile/EditPhoneUI";
+import EditPhoneUI from "@/components/user-panel/setting/profile/EditeInformationUI";
 
+ 
 export const metadata = {
   title: "تنظیمات حساب کاربری",
   robots: { index: false, follow: false, nocache: true },

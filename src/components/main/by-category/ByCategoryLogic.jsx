@@ -13,10 +13,11 @@ export default function ByCategoriesLogic() {
       method: "GET",
       url: "/api/admin/categories",
     },
-    []
+     
   );
  
-console.log(data?.message?.data);
+ 
+ 
 
   if (loading) return <CategoriesSkeleton />;
  

@@ -1,13 +1,13 @@
 @import "tailwindcss";
-@import "@heroui/styles"; /* این تمام استایل‌های HeroUI v3 را وارد می‌کند */
+@import "@heroui/styles"; /* Imports all HeroUI v3 styles */
 
 @theme {
-  /* تنظیمات تم اختصاصی شما در Tailwind v4 */
-  --color-background: #F8FAFC;
-  --color-text-main: #0A2540;
-  --color-text-muted: #627D98;
-  --color-primary-brand: #0B3C5D;
-  --color-accent-brand: #E25B45;
+  /* Botanical organic design tokens */
+  --color-background: #FAF9F5;
+  --color-text-main: #232B25;
+  --color-text-muted: #6B7A6E;
+  --color-primary-brand: #2D5A3C;
+  --color-accent-brand: #C86D51;
 }
 
 :root {
@@ -18,4 +18,45 @@
 body {
   background-color: var(--background);
   color: var(--foreground);
+}
+
+/* GPU-accelerated ambient floating keyframes */
+@keyframes ambientFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  33% {
+    transform: translate3d(30px, -50px, 0) scale(1.08);
+  }
+  66% {
+    transform: translate3d(-20px, 20px, 0) scale(0.95);
+  }
+}
+
+@keyframes ambientFloatReverse {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  33% {
+    transform: translate3d(-35px, 40px, 0) scale(1.05);
+  }
+  66% {
+    transform: translate3d(25px, -30px, 0) scale(0.92);
+  }
+}
+
+/* Ambient animation utilities */
+.animate-ambient-1 {
+  animation: ambientFloat 18s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-ambient-2 {
+  animation: ambientFloatReverse 22s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-ambient-3 {
+  animation: ambientFloat 26s ease-in-out infinite reverse;
+  will-change: transform;
 }

@@ -99,7 +99,7 @@ export function CheckoutLogic() {
     
     // Ensure an address has been selected
     if (!selectedAddressId) {
-      toast.error("لطفاً آدرس تحویل سفارش خود را مشخص کنید.");
+      toast.warning("لطفاً آدرس تحویل سفارش خود را مشخص کنید.");
       return;
     }
 

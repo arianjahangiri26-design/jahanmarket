@@ -2,12 +2,16 @@
 
 import { useEffect, useState, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
+import { useForm, FormProvider } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useFetch } from "@/hooks/crud/UseCrud";
-import { FormProvider } from 'react-hook-form';
 
 import BannerAdsForm from "../form/BannerAdsForm";
 import { updateBannerAdsSchema } from "@/lib/validators/admin/bannerAdes/bannerAds.validation";
 
+/**
+ * Format ISO datetime string to HTML datetime-local input format (YYYY-MM-DDTHH:mm).
+ */
 const formatDateTimeLocal = (dateString) => {
   if (!dateString) return "";
   const d = new Date(dateString);
@@ -16,6 +20,9 @@ const formatDateTimeLocal = (dateString) => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
+/**
+ * Logic component for updating an existing banner ad.
+ */
 export default function EditBannerAdsLogic({ categories = [] }) {
   const params = useParams();
   const id = params?.id;
@@ -28,6 +35,23 @@ export default function EditBannerAdsLogic({ categories = [] }) {
   const [serverError, setServerError] = useState("");
   const [pageLoading, setPageLoading] = useState(true);
   const [bannerData, setBannerData] = useState(null);
+
+  const methods = useForm({
+    resolver: zodResolver(updateBannerAdsSchema),
+    defaultValues: {
+      title: "",
+      description: "",
+      link: "",
+      order: 0,
+      position: "main-slider",
+      category: "",
+      startsAt: "",
+      endsAt: "",
+      isActive: true,
+    },
+  });
+
+  const { reset } = methods;
 
   useEffect(() => {
     if (!id) return;
@@ -55,6 +79,17 @@ export default function EditBannerAdsLogic({ categories = [] }) {
 
         if (banner && banner._id) {
           setBannerData(banner);
+          reset({
+            title: banner.title || "",
+            description: banner.description || "",
+            link: banner.link || "",
+            order: Number(banner.order ?? 0),
+            position: banner.position || "main-slider",
+            category: banner.category?._id || banner.category || "",
+            startsAt: formatDateTimeLocal(banner.startsAt),
+            endsAt: formatDateTimeLocal(banner.endsAt),
+            isActive: typeof banner.isActive === "boolean" ? banner.isActive : true,
+          });
           return;
         }
 
@@ -71,7 +106,7 @@ export default function EditBannerAdsLogic({ categories = [] }) {
     return () => {
       isMounted = false;
     };
-  }, [id]);
+  }, [id, reset]);
 
   const handleUpdateBanner = async (formData) => {
     setServerError("");
@@ -83,7 +118,8 @@ export default function EditBannerAdsLogic({ categories = [] }) {
         data: formData,
       });
 
-      const isSuccess = res?.success || res?.data?.success || res?.status === 200;
+      const isSuccess =
+        res?.success || res?.data?.success || res?.status === 200;
 
       if (isSuccess) {
         router.push("/admin/banner-ads");
@@ -115,24 +151,8 @@ export default function EditBannerAdsLogic({ categories = [] }) {
     );
   }
 
-  const initialValues = {
-    title: bannerData.title || "",
-    description: bannerData.description || "",
-    link: bannerData.link || "",
-    order: Number(bannerData.order ?? 0),
-    position: bannerData.position || "main-slider",
-    category: bannerData.category?._id || bannerData.category || "",
-    startsAt: formatDateTimeLocal(bannerData.startsAt),
-    endsAt: formatDateTimeLocal(bannerData.endsAt),
-    isActive: typeof bannerData.isActive === "boolean" ? bannerData.isActive : true,
-  };
-
   return (
-    <FormProvider
-      schema={updateBannerAdsSchema}
-      defaultValues={initialValues}
-      key={id}
-    >
+    <FormProvider {...methods}>
       <BannerAdsForm
         onSubmit={handleUpdateBanner}
         loading={loading}

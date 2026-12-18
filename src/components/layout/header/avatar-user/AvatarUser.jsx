@@ -10,7 +10,7 @@ import {
   GUEST_USER_MENU,
   LOGOUT_MENU,
 } from "@/constants/layout/avatar/AvatarMenu";
-import imageAvatar from "@/app/images.jpg";
+import imageAvatar from "../../../../../public/uploads/images.jpg";
 import { LogOutButton } from "@/features/auth/LogOutButoon";
 
 export default function AvatarMenu() {
@@ -20,6 +20,7 @@ export default function AvatarMenu() {
 
   const isAuthenticated = status === "authenticated" && !!session?.user;
 
+  // Handle outside click to close dropdown
   useEffect(() => {
     function handleClickOutside(event) {
       if (menuRef.current && !menuRef.current.contains(event.target)) {
@@ -31,6 +32,7 @@ export default function AvatarMenu() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  // Assemble menu items based on session state
   const menuItems = useMemo(() => {
     if (isAuthenticated) {
       return [...AUTH_USER_MENU, LOGOUT_MENU];
@@ -44,22 +46,23 @@ export default function AvatarMenu() {
 
   return (
     <div className="relative" ref={menuRef} dir="rtl">
+      {/* Trigger button */}
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        className={`flex items-center gap-2 rounded-full border bg-white px-2 py-1.5 shadow-sm transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-[#0B3C5D]/10 ${
+        className={`flex items-center gap-2 rounded-full border bg-white px-2 py-1.5 shadow-sm transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-[#3A6B4E]/15 ${
           open
-            ? "border-[#0B3C5D]/25 ring-2 ring-[#0B3C5D]/5"
-            : "border-[#D7E4F0] hover:border-[#0B3C5D]/20 hover:bg-[#F7FBFF]"
+            ? "border-[#3A6B4E]/30 ring-2 ring-[#3A6B4E]/10"
+            : "border-[#3A6B4E]/15 hover:border-[#3A6B4E]/30 hover:bg-[#FAF9F5]"
         }`}
       >
         <ChevronDown
-          className={`h-4 w-4 text-[#5F7893] transition-transform duration-300 ${
-            open ? "rotate-180 text-[#0B3C5D]" : ""
+          className={`h-4 w-4 text-[#5A655C] transition-transform duration-300 ${
+            open ? "rotate-180 text-[#2D5A3C]" : ""
           }`}
         />
 
-        <div className="relative h-9 w-9 overflow-hidden rounded-full border border-[#0B3C5D]/10 bg-[#F8FBFF]">
+        <div className="relative h-9 w-9 overflow-hidden rounded-full border border-[#3A6B4E]/15 bg-[#E8F3EB]">
           {isAuthenticated && session?.user?.image ? (
             <Image
               src={session.user.image || imageAvatar}
@@ -80,19 +83,20 @@ export default function AvatarMenu() {
         </div>
       </button>
 
+      {/* Dropdown panel */}
       {open && (
-        <div className="absolute left-0 top-full z-50 mt-3 w-64 origin-top-left overflow-hidden rounded-[24px] border border-[#D7E4F0] bg-white p-2.5 shadow-[0_24px_50px_-18px_rgba(11,60,93,0.18)] animate-in fade-in slide-in-from-top-2 duration-200">
+        <div className="absolute left-0 top-full z-50 mt-3 w-64 origin-top-left overflow-hidden rounded-[24px] border border-[#3A6B4E]/15 bg-white p-2.5 shadow-[0_24px_50px_-18px_rgba(45,90,60,0.22)] animate-in fade-in slide-in-from-top-2 duration-200">
           {isAuthenticated && (
-            <div className="mb-2 flex items-center gap-3 border-b border-[#EDF3F8] px-3 py-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EEF5FB] text-[#0B3C5D]">
+            <div className="mb-2 flex items-center gap-3 border-b border-[#E8F3EB] px-3 py-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#E8F3EB] text-[#2D5A3C]">
                 <User className="h-5 w-5" />
               </div>
 
               <div className="flex flex-col overflow-hidden">
-                <p className="truncate text-sm font-black text-[#0F2740]">
+                <p className="truncate text-sm font-black text-[#232B25]">
                   {session?.user?.name || "کاربر سایت"}
                 </p>
-                <p className="truncate text-[11px] font-medium text-[#5F7893]">
+                <p className="truncate text-[11px] font-medium text-[#5A655C]">
                   {session?.user?.email || ""}
                 </p>
               </div>
@@ -122,10 +126,10 @@ export default function AvatarMenu() {
                   <Link
                     href={item.href}
                     onClick={() => setOpen(false)}
-                    className="group flex h-11 items-center gap-3 rounded-xl px-3.5 text-sm font-bold text-[#5F7893] transition-all duration-200 hover:bg-[#F7FBFF] hover:text-[#0B3C5D]"
+                    className="group flex h-11 items-center gap-3 rounded-xl px-3.5 text-sm font-bold text-[#5A655C] transition-all duration-200 hover:bg-[#FAF9F5] hover:text-[#2D5A3C]"
                   >
                     {Icon && (
-                      <Icon className="h-4.5 w-4.5 shrink-0 text-[#5F7893] transition-colors group-hover:text-[#0B3C5D]" />
+                      <Icon className="h-4.5 w-4.5 shrink-0 text-[#5A655C] transition-colors group-hover:text-[#2D5A3C]" />
                     )}
                     <span>{item.label}</span>
                   </Link>
@@ -135,15 +139,15 @@ export default function AvatarMenu() {
           </ul>
 
           {!isAuthenticated && status !== "loading" && (
-            <div className="mt-2 border-t border-[#EDF3F8] px-3 py-3 text-center">
-              <p className="text-[11px] leading-5 text-[#5F7893]">
+            <div className="mt-2 border-t border-[#E8F3EB] px-3 py-3 text-center">
+              <p className="text-[11px] leading-5 text-[#5A655C]">
                 جهت دسترسی به پنل و پیگیری سفارش‌ها لطفا وارد شوید.
               </p>
 
               <Link
-                href="/auth/signin"
+                href="/auth/login"
                 onClick={() => setOpen(false)}
-                className="mt-2.5 flex items-center justify-center gap-1.5 rounded-xl bg-[#0B3C5D] py-2.5 text-xs font-black text-white shadow-[0_12px_28px_-12px_rgba(11,60,93,0.42)] transition hover:bg-[#0F4F78] active:scale-95"
+                className="mt-2.5 flex items-center justify-center gap-1.5 rounded-xl bg-[#2D5A3C] py-2.5 text-xs font-black text-white shadow-md shadow-[#2D5A3C]/25 transition hover:bg-[#23462F] active:scale-95"
               >
                 <LogIn className="h-4 w-4" />
                 ورود به حساب کاربری

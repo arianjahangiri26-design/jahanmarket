@@ -2,16 +2,35 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useForm, FormProvider } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useFetch } from "@/hooks/crud/UseCrud";
-import { FormProvider } from 'react-hook-form';
 
 import BannerAdsForm from "../form/BannerAdsForm";
 import { createBannerAdsSchema } from "@/lib/validators/admin/bannerAdes/bannerAds.validation";
 
+/**
+ * Logic component for creating banner ads.
+ */
 export default function CreateBannerAdsLogic({ categories = [] }) {
   const router = useRouter();
   const { request, loading } = useFetch();
   const [serverError, setServerError] = useState("");
+
+  const methods = useForm({
+    resolver: zodResolver(createBannerAdsSchema),
+    defaultValues: {
+      title: "",
+      description: "",
+      link: "",
+      order: 0,
+      position: "main-slider",
+      category: "",
+      startsAt: "",
+      endsAt: "",
+      isActive: true,
+    },
+  });
 
   const handleCreateBanner = async (formData) => {
     setServerError("");
@@ -23,7 +42,11 @@ export default function CreateBannerAdsLogic({ categories = [] }) {
         data: formData,
       });
 
-      const isSuccess = res?.success || res?.data?.success || res?.status === 200 || res?.status === 201;
+      const isSuccess =
+        res?.success ||
+        res?.data?.success ||
+        res?.status === 200 ||
+        res?.status === 201;
 
       if (isSuccess) {
         router.push("/admin/banner-ads");
@@ -40,20 +63,7 @@ export default function CreateBannerAdsLogic({ categories = [] }) {
   };
 
   return (
-    <FormProvider
-      schema={createBannerAdsSchema}
-      defaultValues={{
-        title: "",
-        description: "",
-        link: "",
-        order: 0,
-        position: "main-slider",
-        category: "",
-        startsAt: "",
-        endsAt: "",
-        isActive: true,
-      }}
-    >
+    <FormProvider {...methods}>
       <BannerAdsForm
         onSubmit={handleCreateBanner}
         loading={loading}

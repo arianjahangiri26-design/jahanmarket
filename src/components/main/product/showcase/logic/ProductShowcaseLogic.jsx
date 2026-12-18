@@ -13,18 +13,20 @@ export default function ProductShowcaseLogic({ title, subtitle, href = "/product
     },
     []
   );
-
+ 
+ 
   if (loading) return <ProductShowcaseSkeleton />;
   if (error) return null;
 
-  const products = data?.data || [];
+  const Products = data?.products || [];
+ 
 
   return (
     <ProductShowcaseView
       title={title}
       subtitle={subtitle}
       href={href}
-      products={products}
+      products={Products}
     />
   );
 }
